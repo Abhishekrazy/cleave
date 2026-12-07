@@ -426,10 +426,7 @@ fn test_github(builder: &mut Builder, online: bool) {
             let files = client
                 .pull_files(&slug, pr.number)
                 .map_err(|error| error.to_string())?;
-            let with_patch = files
-                .iter()
-                .filter(|file| file.patch.is_some())
-                .count();
+            let with_patch = files.iter().filter(|file| file.patch.is_some()).count();
             if files.is_empty() {
                 return Err(format!("PR #{} returned no files", pr.number));
             }

@@ -370,6 +370,7 @@ impl GitRepo {
             "--pretty=format:",
             "--name-only",
             "--no-renames",
+            "--diff-merges=first-parent",
             rev,
         ]) else {
             return Vec::new();
@@ -381,11 +382,19 @@ impl GitRepo {
             .collect()
     }
 
-    /// Unified patch for a commit.
+    /// Unified patch for a commit. Merge commits are compared against their
+    /// first parent, which is what a reviewer usually wants to see.
     pub fn commit_patch(&self, rev: &str) -> Option<String> {
-        self.run(&["show", "--pretty=format:", "--patch", "--no-color", rev])
-            .ok()
-            .filter(|text| !text.trim().is_empty())
+        self.run(&[
+            "show",
+            "--pretty=format:",
+            "--patch",
+            "--no-color",
+            "--diff-merges=first-parent",
+            rev,
+        ])
+        .ok()
+        .filter(|text| !text.trim().is_empty())
     }
 
     /// Merge base between HEAD and another ref, if any.
