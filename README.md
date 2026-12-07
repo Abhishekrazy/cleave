@@ -78,13 +78,15 @@ Linux support is less exercised than Windows; issue reports are welcome.
 ## Use it
 
 ```text
-cleave                                   # empty compare screen
-cleave old.rs new.rs                     # two-way file diff
-cleave --merge base.rs ours.rs theirs.rs # three-way merge
-cleave --folders old/ new/               # directory comparison
-cleave --repo .                          # open the Git tab
-cleave --repo . --github                 # open the GitHub tab
+cleave                                             # empty compare screen
+cleave samples/files/left.rs samples/files/right.rs # two-way file diff
+cleave --merge samples/merge/base.rs samples/merge/ours.rs samples/merge/theirs.rs
+cleave --folders samples/trees/before samples/trees/after
+cleave --repo .                                    # open the Git tab
+cleave --repo . --github                           # open the GitHub tab
 ```
+
+Ready-made inputs for every mode live in [samples](samples/README.md).
 
 Keyboard:
 
