@@ -1,5 +1,9 @@
 # Cleave
 
+[![CI](https://github.com/Abhishekrazy/cleave/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhishekrazy/cleave/actions/workflows/ci.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
+
 **Split the difference. Keep the good parts.**
 
 Cleave is a visual diff and merge tool for **files, folders and version-controlled projects**, written from scratch in Rust with [GPUI](https://gpui.rs). It compares files side by side with line and word level highlighting, merges three versions with reviewable conflict cards, scans directory trees, reads Git status and history, and connects to GitHub to inspect pull requests, changed files and CI checks.
@@ -52,7 +56,7 @@ Cleave is a native desktop application. No Electron, no web view, no C bindings 
 ### Windows
 
 Requirements:
-- Rust 1.85 or newer (stable)
+- Rust 1.88 or newer (stable)
 - Visual Studio Build Tools with the MSVC toolchain
 - Windows 10 SDK (for the `fxc` shader compiler used by release builds)
 
@@ -129,6 +133,7 @@ docs/                 architecture notes and screenshots
 ```
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
