@@ -1,0 +1,4 @@
+# Inventory
+
+A small demo.
+

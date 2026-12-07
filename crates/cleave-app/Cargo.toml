@@ -1,0 +1,29 @@
+[package]
+name = "cleave-app"
+description = "Cleave — a fast visual diff and merge tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["diff", "merge", "gpui", "git", "github"]
+categories = ["development-tools", "gui"]
+
+[[bin]]
+name = "cleave"
+path = "src/main.rs"
+
+[[bin]]
+name = "cleave-selftest"
+path = "src/bin/selftest.rs"
+
+[dependencies]
+cleave-core.workspace = true
+gpui.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.15", default-features = false }
+
+[target.'cfg(not(windows))'.dependencies]
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
