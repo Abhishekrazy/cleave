@@ -86,12 +86,12 @@ impl InputState {
         let keystroke = &event.keystroke;
         let secondary = keystroke.modifiers.control || keystroke.modifiers.platform;
         if secondary {
-            if keystroke.key.eq_ignore_ascii_case("v") {
-                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                    let first_line = text.lines().next().unwrap_or("").to_string();
-                    self.insert(&first_line);
-                    return InputOutcome::Changed;
-                }
+            if keystroke.key.eq_ignore_ascii_case("v")
+                && let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+            {
+                let first_line = text.lines().next().unwrap_or("").to_string();
+                self.insert(&first_line);
+                return InputOutcome::Changed;
             }
             if keystroke.key.eq_ignore_ascii_case("a") {
                 self.cursor = self.value.len();

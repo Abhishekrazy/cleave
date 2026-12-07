@@ -611,16 +611,15 @@ impl CleaveApp {
                             ButtonKind::Ghost,
                             theme,
                             cx.listener(|this, _, _, app| {
-                                if let Some(detail) = this.github.detail.as_ref() {
-                                    if let Some(file) =
+                                if let Some(detail) = this.github.detail.as_ref()
+                                    && let Some(file) =
                                         detail.selected_file.and_then(|i| detail.files.get(i))
-                                    {
-                                        let url = file
-                                            .blob_url
-                                            .clone()
-                                            .unwrap_or_else(|| detail.pr.html_url.clone());
-                                        app.open_url(&url);
-                                    }
+                                {
+                                    let url = file
+                                        .blob_url
+                                        .clone()
+                                        .unwrap_or_else(|| detail.pr.html_url.clone());
+                                    app.open_url(&url);
                                 }
                             }),
                         )
