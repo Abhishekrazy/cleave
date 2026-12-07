@@ -10,6 +10,8 @@ Cleave is a visual diff and merge tool for **files, folders and version-controll
 
 Cleave is a native desktop application. No Electron, no web view, no C bindings — one Rust binary and a GPU-rendered interface.
 
+[Download the Windows build](https://github.com/Abhishekrazy/cleave/releases/latest) · [View the source](https://github.com/Abhishekrazy/cleave)
+
 ![Cleave comparing two files](docs/screenshots/diff.png)
 
 ## What it does
@@ -52,6 +54,12 @@ Cleave is a native desktop application. No Electron, no web view, no C bindings 
 ![Pull request files and checks](docs/screenshots/github.png)
 
 ## Install
+
+### Platform support
+
+- **Windows 10/11** — supported, released and covered by CI (tests, self-test and app build).
+- **Linux** — the core crate is CI-tested; the GPUI shell targets X11/Wayland and builds, but the GUI is not yet in CI.
+- **macOS** — untested; the code should compile against GPUI's macOS backend.
 
 ### Windows
 
@@ -110,7 +118,13 @@ Cleave never asks for a password and never sends your token anywhere except `api
 2. `gh auth token` when the GitHub CLI is signed in
 3. `~/.cleave/token` (or `%USERPROFILE%\.cleave\token` on Windows)
 
-The token stays in memory; it is not written to logs or disk by Cleave. Use a fine-grained token with read access to the repositories you want to inspect.
+The token stays in memory; it is not written to logs or disk by Cleave. Public repositories need no special scope. For private repositories and their pull request files and checks, use a token with read access to that repository — the classic `repo` scope, or a fine-grained token with **Contents**, **Pull requests** and **Checks** read permissions. If you use the token file, restrict it to your account:
+
+```bash
+chmod 600 ~/.cleave/token
+```
+
+On Windows, the file inherits your user profile ACL; do not commit it or place it in a shared folder.
 
 ## Verify without a window
 
@@ -151,14 +165,16 @@ Cleave is a focused 0.1 release. Known limits:
 
 Cleave is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License, version 3 or (at your option) any later version**. See [LICENSE](LICENSE).
 
+Copyright (C) 2026 Abhishek razy. Every source file carries an SPDX header of `GPL-3.0-or-later`; the GPL text itself is the standard version 3 notice.
+
 The UI is built with **GPUI** from Zed Industries (Apache-2.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Contributors
 
-- **Abhishek razy** — product, design and implementation
-- **DeepSeek** — AI pair programmer: architecture, implementation, tests and documentation
+- **[Abhishekrazy](https://github.com/Abhishekrazy)** (Abhishek razy) — product, design, implementation and maintenance
+- **DeepSeek** — AI pair programmer and co-author: architecture, implementation, tests and documentation
 
-Cleave was built as a from-scratch project. Its interface follows the long tradition of side-by-side diff and merge tools; no code was copied from another diff application.
+DeepSeek's contributions are recorded in the repository authors, commit co-author trailers and the [`CONTRIBUTORS.md`](CONTRIBUTORS.md) file. Cleave was built as a from-scratch project. Its interface follows the long tradition of side-by-side diff and merge tools; no code was copied from another diff application.
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 

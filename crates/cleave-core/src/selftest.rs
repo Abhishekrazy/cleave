@@ -401,14 +401,57 @@ fn test_github(builder: &mut Builder, online: bool) {
         );
         return;
     };
+    let client = GitHubClient::new(token, crate::github::TokenSource::Environment);
+    let pulls = match client.list_pull_requests(&slug, "open") {
+        Ok(pulls) => {
+            builder.pass(
+                "github: pull requests",
+                format!("{} open pull requests on {slug}", pulls.len()),
+            );
+            pulls
+        }
+        Err(error) => {
+            builder.fail("github: pull requests", error.to_string());
+            return;
+        }
+    };
+    let Some(pr) = pulls.first() else {
+        builder.skip("github: pull request files", "no open pull request");
+        builder.skip("github: checks", "no open pull request");
+        return;
+    };
     builder.check(
-        "github: pull requests",
+        "github: pull request files",
         (|| {
-            let client = GitHubClient::new(token, crate::github::TokenSource::Environment);
-            let pulls = client
-                .list_pull_requests(&slug, "open")
+            let files = client
+                .pull_files(&slug, pr.number)
                 .map_err(|error| error.to_string())?;
-            Ok(format!("{} open pull requests on {slug}", pulls.len()))
+            let with_patch = files
+                .iter()
+                .filter(|file| file.patch.is_some())
+                .count();
+            if files.is_empty() {
+                return Err(format!("PR #{} returned no files", pr.number));
+            }
+            Ok(format!(
+                "{} files, {} with patches on PR #{}",
+                files.len(),
+                with_patch,
+                pr.number
+            ))
+        })(),
+    );
+    builder.check(
+        "github: checks",
+        (|| {
+            let report = client
+                .checks(&slug, &pr.head.sha)
+                .map_err(|error| error.to_string())?;
+            Ok(format!(
+                "{} checks, state {:?}",
+                report.total(),
+                report.state
+            ))
         })(),
     );
 }
