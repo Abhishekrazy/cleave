@@ -117,7 +117,7 @@ network-bound runs on the UI thread.
 ## Testing
 
 - `cargo test --workspace` covers the pure algorithms and parsers.
-- `cargo run -p cleave-app --bin cleave-selftest` runs the headless end-to-end
+- `cargo run -p cleave-core --bin cleave-selftest` runs the headless end-to-end
   checks, including a temporary folder tree and (when available) the current
   Git repository.
 - `--online` adds a live GitHub pull request listing.
@@ -130,3 +130,4 @@ network-bound runs on the UI thread.
 - The merge implementation is line-based, like classic diff3. It does not
   understand syntax and will not auto-resolve semantic conflicts.
 - Git support is read-only by design.
+

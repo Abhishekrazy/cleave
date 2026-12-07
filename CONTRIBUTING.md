@@ -20,7 +20,7 @@ Windows:
 # from a Developer PowerShell for VS, or after calling VsDevCmd.bat
 cargo build
 cargo test --workspace
-cargo run -p cleave-app --bin cleave-selftest
+cargo run -p cleave-core --bin cleave-selftest
 ```
 
 Release builds also need the Windows SDK's `fxc.exe` for GPUI's shaders; set
@@ -41,7 +41,7 @@ Every change should pass:
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo run -p cleave-app --bin cleave-selftest
+cargo run -p cleave-core --bin cleave-selftest
 ```
 
 If you touch diff, merge, folder comparison or the GitHub client, add or extend
@@ -66,3 +66,4 @@ configuration beyond the shared `.editorconfig`.
 
 Be direct, be kind, assume good faith. Harassment or personal attacks are not
 welcome.
+

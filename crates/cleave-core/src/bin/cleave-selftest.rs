@@ -2,7 +2,7 @@
 
 //! Headless verification for Cleave.
 //!
-//! Run with `cargo run -p cleave-app --bin cleave-selftest`, or add `--online`
+//! Run with `cargo run -p cleave-core --bin cleave-selftest`, or add `--online`
 //! to include a GitHub API call using the resolved token and the current
 //! repository's origin.
 
@@ -14,3 +14,4 @@ fn main() {
         std::process::exit(1);
     }
 }
+
