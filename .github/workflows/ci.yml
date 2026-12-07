@@ -25,6 +25,7 @@ jobs:
       - name: Workspace tests
         run: cargo test --workspace
       - name: Headless self-test
-        run: cargo run -p cleave-app --bin cleave-selftest
+        run: cargo run -p cleave-core --bin cleave-selftest
       - name: Build application
         run: cargo build -p cleave-app --bin cleave
+

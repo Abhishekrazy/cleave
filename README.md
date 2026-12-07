@@ -117,8 +117,8 @@ The token stays in memory; it is not written to logs or disk by Cleave. Use a fi
 Cleave ships a headless self-test that exercises diffing, merging, patch parsing, syntax highlighting, encodings, directory comparison, Git and (optionally) the GitHub API:
 
 ```bash
-cargo run -p cleave-app --bin cleave-selftest
-cargo run -p cleave-app --bin cleave-selftest -- --online
+cargo run -p cleave-core --bin cleave-selftest
+cargo run -p cleave-core --bin cleave-selftest -- --online
 cargo test --workspace
 ```
 
@@ -159,3 +159,4 @@ The UI is built with **GPUI** from Zed Industries (Apache-2.0). See [THIRD_PARTY
 - **DeepSeek** — AI pair programmer: architecture, implementation, tests and documentation
 
 Cleave was built as a from-scratch project. Its interface follows the long tradition of side-by-side diff and merge tools; no code was copied from another diff application.
+
