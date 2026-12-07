@@ -160,3 +160,6 @@ The UI is built with **GPUI** from Zed Industries (Apache-2.0). See [THIRD_PARTY
 
 Cleave was built as a from-scratch project. Its interface follows the long tradition of side-by-side diff and merge tools; no code was copied from another diff application.
 
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
+
