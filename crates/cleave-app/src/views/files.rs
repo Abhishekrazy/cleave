@@ -620,6 +620,24 @@ impl CleaveApp {
         } else {
             self.files.current_hunk.min(hunk_count - 1) + 1
         };
+        let side_info = |tag: &str, info: Option<&TextFile>, missing: bool| {
+            let text = if missing {
+                format!("{tag} missing")
+            } else if let Some(info) = info {
+                format!(
+                    "{tag} {} {}",
+                    info.encoding.label(),
+                    cleave_core::text::format_bytes(info.byte_len)
+                )
+            } else {
+                tag.to_string()
+            };
+            div()
+                .text_size(px(10.5))
+                .font_family(FONT_CODE)
+                .text_color(theme.text_faint)
+                .child(text)
+        };
         div()
             .id("file-controls")
             .flex()
@@ -633,10 +651,26 @@ impl CleaveApp {
             .bg(theme.surface)
             .child(
                 div()
-                    .text_size(px(10.5))
-                    .font_family(FONT_CODE)
-                    .text_color(theme.text_faint)
-                    .child(summary),
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(side_info(
+                        "A",
+                        loaded.left_info.as_ref(),
+                        loaded.left_missing,
+                    ))
+                    .child(side_info(
+                        "B",
+                        loaded.right_info.as_ref(),
+                        loaded.right_missing,
+                    ))
+                    .child(
+                        div()
+                            .text_size(px(10.5))
+                            .font_family(FONT_CODE)
+                            .text_color(theme.text_faint)
+                            .child(summary),
+                    ),
             )
             .child(div().flex_1())
             .child(
@@ -1154,12 +1188,7 @@ impl CleaveApp {
     fn diff_header(&self, loaded: &LoadedDiff) -> gpui::Stateful<Div> {
         let theme = self.theme;
         let ratio = self.files.pane_ratio.clamp(0.22, 0.78);
-        let pane_header = |name: String,
-                           label: String,
-                           info: Option<&TextFile>,
-                           missing: bool,
-                           is_left: bool,
-                           grow: f32| {
+        let pane_header = |name: String, label: String, missing: bool, is_left: bool, grow: f32| {
             let mut row = div()
                 .flex()
                 .items_center()
@@ -1211,16 +1240,6 @@ impl CleaveApp {
                 );
             if missing {
                 row = row.child(badge("missing", theme.danger, theme.delete_bg));
-            } else if let Some(info) = info {
-                row = row.child(badge(
-                    format!(
-                        "{} {}",
-                        info.encoding.label(),
-                        cleave_core::text::format_bytes(info.byte_len)
-                    ),
-                    theme.text_muted,
-                    theme.surface,
-                ));
             }
             row
         };
@@ -1241,7 +1260,6 @@ impl CleaveApp {
             .child(pane_header(
                 loaded.left_name(),
                 loaded.left_label.clone(),
-                loaded.left_info.as_ref(),
                 loaded.left_missing,
                 true,
                 ratio,
@@ -1250,7 +1268,6 @@ impl CleaveApp {
             .child(pane_header(
                 loaded.right_name(),
                 loaded.right_label.clone(),
-                loaded.right_info.as_ref(),
                 loaded.right_missing,
                 false,
                 1.0 - ratio,

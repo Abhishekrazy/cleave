@@ -115,7 +115,7 @@ Ready-made inputs for every mode live in [samples](samples/README.md).
 
 ## Diff controls
 
-A utility bar above the diff carries the file summary, `+ / − / ~` counters, hunk navigation and the display controls. The pane headers now hold only the file names, paths and encoding/size, so the left and right names line up in equal-width panes.
+A utility bar above the diff carries each side's encoding and size, the `+ / − / ~` counters, hunk navigation and the display controls. The pane headers now hold only the file names and paths, so the left and right names line up in equal-width panes.
 
 - **Display** — line numbers, whitespace, wrapping and syntax highlighting.
 - **Encoding** — re-open both sides as UTF-8, UTF-8 BOM, UTF-16 LE/BE or Latin-1. Saving preserves the selected encoding.
