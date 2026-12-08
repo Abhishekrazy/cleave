@@ -125,15 +125,17 @@ wrapped side; syntax colours become `TextRun`s on a `StyledText` element. For
 unwrapped wide lines a shared horizontal offset is applied to the code text only,
 which keeps line numbers and copy arrows pinned; a custom scroll bar, page arrows
 and track clicks update that offset. Wrapping pauses above 4,000 rows to protect
-very large files.
+very large files. Both panes use a shared split ratio; the centre gutter starts a
+typed GPUI drag and updates that ratio, and headers and rows use matching flex
+growth so they resize together.
 
 Preferences are stored as JSON in the user profile through `settings.rs` and
 saved on every change.
 
 Preferences and the shortcut reference are overlays inside the root view rather
 than separate windows, which keeps the GPU surface count at one and makes them
-work with the same keyboard focus model. The per-file control strip uses small
-absolute popovers for Display, Encoding, Syntax and Go-to-line. Forced encoding
+work with the same keyboard focus model. The utility bar above the diff uses
+small absolute popovers for Display, Encoding, Syntax and Go-to-line. Forced encoding
 reloads decode the original bytes again; Latin-1 is included for legacy files.
 
 Files opened from Git are marked as a **Git snapshot**: the path fields are

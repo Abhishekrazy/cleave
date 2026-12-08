@@ -135,6 +135,7 @@ pub struct FilesState {
     pub scroll: gpui::UniformListScrollHandle,
     pub wrap_scroll: gpui::ScrollHandle,
     pub h_offset: f32,
+    pub pane_ratio: f32,
     pub path_mode: bool,
 }
 
@@ -225,6 +226,7 @@ impl CleaveApp {
                 scroll: gpui::UniformListScrollHandle::new(),
                 wrap_scroll: gpui::ScrollHandle::new(),
                 h_offset: 0.0,
+                pane_ratio: 0.5,
                 path_mode: false,
             },
             folders: FoldersState {
@@ -1098,6 +1100,10 @@ impl Render for CleaveApp {
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.handle_global_key(event, window, cx);
             }))
+            .on_mouse_up(
+                gpui::MouseButton::Left,
+                cx.listener(|_, _, _, cx| cx.notify()),
+            )
             .child(header)
             .child(div().flex_1().min_h(px(0.)).child(body))
             .child(status);

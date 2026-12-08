@@ -4,6 +4,16 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] - 2026-12-08
+
+### Changed
+
+- Moved the encoding/size, change counters and hunk navigation out of the right
+  pane header into a utility bar above the diff. Both pane headers now use the
+  same structure, so file names line up.
+- The two panes can be resized by dragging the centre gutter; headers, rows,
+  wrapping and horizontal scrolling all follow the new split ratio.
+
 ## [0.3.1] - 2026-12-08
 
 ### Added
@@ -68,6 +78,7 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.3.2]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.2.0

@@ -113,14 +113,18 @@ Ready-made inputs for every mode live in [samples](samples/README.md).
 
 ![Preferences](docs/screenshots/preferences.png)
 
-## Per-file controls
+## Diff controls
 
-A slim strip above the status bar controls how the open comparison is displayed:
+A utility bar above the diff carries the file summary, `+ / − / ~` counters, hunk navigation and the display controls. The pane headers now hold only the file names, paths and encoding/size, so the left and right names line up in equal-width panes.
 
 - **Display** — line numbers, whitespace, wrapping and syntax highlighting.
 - **Encoding** — re-open both sides as UTF-8, UTF-8 BOM, UTF-16 LE/BE or Latin-1. Saving preserves the selected encoding.
 - **Syntax** — override the detected language for highlighting.
 - **Ln** — jump to a line number.
+
+Drag the centre gutter (the column with the `→` / `←` copy arrows) to resize the two panes. The cursor changes to a horizontal resize handle, and both the headers and every diff row follow the new split.
+
+![Resized panes](docs/screenshots/split.png)
 
 With wrapping off, a horizontal scroll bar appears whenever a line is wider than its pane; the arrows page left and right, and clicking the track moves by a page. Line numbers and change arrows stay pinned while the code scrolls. Wrapping makes rows as tall as they need to be so syntax colours, word highlights and the change arrows keep working.
 

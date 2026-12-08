@@ -20,6 +20,17 @@ use crate::settings::EditorSettings;
 use crate::theme::{FONT_CODE, FONT_UI, Theme};
 use crate::ui::{ButtonKind, badge, button, key_hint, text_field};
 
+#[derive(Clone, Copy)]
+struct PaneDrag;
+
+struct PaneDragPreview;
+
+impl gpui::Render for PaneDragPreview {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div().size(px(1.))
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct DisplayPrefs {
     row_height: f32,
@@ -45,8 +56,8 @@ impl DisplayPrefs {
     }
 }
 
-fn pane_code_width(display: &DisplayPrefs, viewport: f32) -> f32 {
-    let pane = ((viewport - 24.0) / 2.0).max(80.0);
+fn pane_code_width(display: &DisplayPrefs, viewport: f32, grow: f32) -> f32 {
+    let pane = ((viewport - 24.0 - 46.0) * grow).max(40.0);
     let gutter = if display.show_line_numbers {
         48.0
     } else {
@@ -55,7 +66,7 @@ fn pane_code_width(display: &DisplayPrefs, viewport: f32) -> f32 {
     (pane - gutter - 18.0 - 8.0).max(20.0)
 }
 
-fn max_h_offset(loaded: &LoadedDiff, display: &DisplayPrefs, viewport: f32) -> f32 {
+fn max_h_offset(loaded: &LoadedDiff, display: &DisplayPrefs, viewport: f32, ratio: f32) -> f32 {
     let max_chars = loaded
         .diff
         .left_lines
@@ -65,7 +76,8 @@ fn max_h_offset(loaded: &LoadedDiff, display: &DisplayPrefs, viewport: f32) -> f
         .max()
         .unwrap_or(0);
     let content = max_chars as f32 * display.font_size * 0.62 + 8.0;
-    (content - pane_code_width(display, viewport)).max(0.0)
+    let narrow = ratio.min(1.0 - ratio);
+    (content - pane_code_width(display, viewport, narrow)).max(0.0)
 }
 
 pub struct LoadedDiff {
@@ -472,9 +484,9 @@ impl CleaveApp {
             root = root.child(self.merge_body(window, cx));
         } else if let Some(loaded) = &self.files.loaded {
             root = root
+                .child(self.render_file_controls(cx))
                 .child(self.diff_view(loaded, window, cx))
-                .child(self.horizontal_scroll(loaded, window, cx))
-                .child(self.render_file_controls(cx));
+                .child(self.horizontal_scroll(loaded, window, cx));
         } else {
             root = root.child(self.files_empty_state(window, cx));
         }
@@ -493,13 +505,14 @@ impl CleaveApp {
             return div();
         }
         let viewport = (f32::from(window.viewport_size().width) - 16.0).max(200.0);
-        let max_offset = max_h_offset(loaded, &display, viewport);
+        let ratio = self.files.pane_ratio.clamp(0.22, 0.78);
+        let max_offset = max_h_offset(loaded, &display, viewport, ratio);
         if max_offset <= 0.5 {
             return div();
         }
         let offset = self.files.h_offset.clamp(0.0, max_offset);
         let track_width = (viewport - 96.0).max(120.0);
-        let code_width = pane_code_width(&display, viewport);
+        let code_width = pane_code_width(&display, viewport, ratio.min(1.0 - ratio));
         let thumb_width =
             (code_width / (code_width + max_offset) * track_width).clamp(30.0, track_width);
         let thumb_left = (offset / max_offset) * (track_width - thumb_width);
@@ -600,6 +613,13 @@ impl CleaveApp {
         } else {
             format!("{} · {lines} lines", loaded.language.label())
         };
+        let stats = loaded.diff.stats;
+        let hunk_count = loaded.diff.hunks.len();
+        let current = if hunk_count == 0 {
+            0
+        } else {
+            self.files.current_hunk.min(hunk_count - 1) + 1
+        };
         div()
             .id("file-controls")
             .flex()
@@ -608,7 +628,7 @@ impl CleaveApp {
             .gap_1()
             .h(px(28.))
             .px_3()
-            .border_t_1()
+            .border_b_1()
             .border_color(theme.border)
             .bg(theme.surface)
             .child(
@@ -617,6 +637,79 @@ impl CleaveApp {
                     .font_family(FONT_CODE)
                     .text_color(theme.text_faint)
                     .child(summary),
+            )
+            .child(div().flex_1())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .when(stats.is_empty(), |this| {
+                        this.child(badge("identical", theme.success, theme.add_bg))
+                    })
+                    .when(!stats.is_empty(), |this| {
+                        this.child(badge(
+                            format!("+{}", stats.added),
+                            theme.success,
+                            theme.add_bg,
+                        ))
+                        .child(badge(
+                            format!("−{}", stats.removed),
+                            theme.danger,
+                            theme.delete_bg,
+                        ))
+                        .child(badge(
+                            format!("~{}", stats.modified),
+                            theme.warning,
+                            theme.modify_bg,
+                        ))
+                    })
+                    .when(loaded.editable && loaded.dirty(), |this| {
+                        this.child(badge("unsaved", theme.warning, theme.modify_bg))
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        button(
+                            "file-prev-hunk",
+                            "‹",
+                            ButtonKind::Ghost,
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.previous_hunk();
+                                cx.notify();
+                            }),
+                        )
+                        .w(px(22.))
+                        .h(px(20.))
+                        .px_0(),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(10.5))
+                            .font_family(FONT_CODE)
+                            .text_color(theme.text_muted)
+                            .child(format!("{current}/{hunk_count}")),
+                    )
+                    .child(
+                        button(
+                            "file-next-hunk",
+                            "›",
+                            ButtonKind::Ghost,
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.next_hunk();
+                                cx.notify();
+                            }),
+                        )
+                        .w(px(22.))
+                        .h(px(20.))
+                        .px_0(),
+                    ),
             )
             .child(crate::app::status_button(
                 "file-display",
@@ -1015,99 +1108,128 @@ impl CleaveApp {
             )
     }
 
-    fn diff_view(&self, loaded: &LoadedDiff, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    fn diff_view(
+        &self,
+        loaded: &LoadedDiff,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<Div> {
         if loaded.is_binary() {
-            return self.binary_view(loaded, cx);
+            return div()
+                .id("diff-binary")
+                .flex_1()
+                .min_h(px(0.))
+                .child(self.binary_view(loaded, cx));
         }
-        let header = self.diff_header(loaded, window, cx);
+        let header = self.diff_header(loaded);
         let body = self.diff_body(window, cx);
         div()
+            .id("diff-view")
             .flex()
             .flex_col()
             .flex_1()
             .min_h(px(0.))
             .child(header)
             .child(body)
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|_, _, window, cx| {
+                    cx.defer_in(window, |_, _, cx| cx.notify());
+                    cx.notify();
+                }),
+            )
+            .on_drag_move::<PaneDrag>(cx.listener(
+                |this, event: &gpui::DragMoveEvent<PaneDrag>, window, cx| {
+                    let width = f32::from(event.bounds.size.width);
+                    if width > 200.0 {
+                        let x = f32::from(event.event.position.x - event.bounds.left());
+                        this.files.pane_ratio = (x / width).clamp(0.22, 0.78);
+                        cx.defer_in(window, |_, _, cx| cx.notify());
+                        cx.notify();
+                    }
+                },
+            ))
     }
 
-    fn diff_header(&self, loaded: &LoadedDiff, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    fn diff_header(&self, loaded: &LoadedDiff) -> gpui::Stateful<Div> {
         let theme = self.theme;
-        let compact = f32::from(window.viewport_size().width) < 1180.0;
-        let stats = loaded.diff.stats;
-        let hunk_count = loaded.diff.hunks.len();
-        let current = if hunk_count == 0 {
-            0
-        } else {
-            self.files.current_hunk.min(hunk_count - 1) + 1
+        let ratio = self.files.pane_ratio.clamp(0.22, 0.78);
+        let pane_header = |name: String,
+                           label: String,
+                           info: Option<&TextFile>,
+                           missing: bool,
+                           is_left: bool,
+                           grow: f32| {
+            let mut row = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .flex_basis(px(0.))
+                .min_w(px(0.));
+            row.style().flex_grow = Some(grow);
+            let mut row = row
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(18.))
+                        .rounded(px(4.))
+                        .bg(if is_left {
+                            theme.delete_bg
+                        } else {
+                            theme.add_bg
+                        })
+                        .text_color(if is_left { theme.danger } else { theme.success })
+                        .text_size(px(9.5))
+                        .font_weight(Theme::ui_bold())
+                        .child(if is_left { "A" } else { "B" }),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .child(
+                            div()
+                                .text_size(px(12.5))
+                                .font_weight(Theme::ui_semibold())
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .child(name),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .font_family(FONT_CODE)
+                                .text_color(theme.text_faint)
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .child(label),
+                        ),
+                );
+            if missing {
+                row = row.child(badge("missing", theme.danger, theme.delete_bg));
+            } else if let Some(info) = info {
+                row = row.child(badge(
+                    format!(
+                        "{} {}",
+                        info.encoding.label(),
+                        cleave_core::text::format_bytes(info.byte_len)
+                    ),
+                    theme.text_muted,
+                    theme.surface,
+                ));
+            }
+            row
         };
 
-        let pane_header =
-            |name: String, label: String, info: Option<&TextFile>, missing: bool, is_left: bool| {
-                let mut row = div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(18.))
-                            .rounded(px(4.))
-                            .bg(if is_left {
-                                theme.delete_bg
-                            } else {
-                                theme.add_bg
-                            })
-                            .text_color(if is_left { theme.danger } else { theme.success })
-                            .text_size(px(9.5))
-                            .font_weight(Theme::ui_bold())
-                            .child(if is_left { "A" } else { "B" }),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w(px(0.))
-                            .child(
-                                div()
-                                    .text_size(px(12.5))
-                                    .font_weight(Theme::ui_semibold())
-                                    .text_color(theme.text)
-                                    .whitespace_nowrap()
-                                    .text_ellipsis()
-                                    .child(name),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(10.))
-                                    .font_family(FONT_CODE)
-                                    .text_color(theme.text_faint)
-                                    .whitespace_nowrap()
-                                    .text_ellipsis()
-                                    .child(label),
-                            ),
-                    );
-                if missing {
-                    row = row.child(badge("missing", theme.danger, theme.delete_bg));
-                } else if let Some(info) = info {
-                    row = row.child(badge(
-                        format!(
-                            "{} {}",
-                            info.encoding.label(),
-                            cleave_core::text::format_bytes(info.byte_len)
-                        ),
-                        theme.text_muted,
-                        theme.surface,
-                    ));
-                }
-                row
-            };
-
         div()
+            .id(SharedString::from(format!(
+                "diff-header-{}",
+                (ratio * 1000.0) as u32
+            )))
             .flex()
             .items_center()
             .gap_1()
@@ -1122,6 +1244,7 @@ impl CleaveApp {
                 loaded.left_info.as_ref(),
                 loaded.left_missing,
                 true,
+                ratio,
             ))
             .child(div().w(px(1.)).h(px(22.)).bg(theme.border))
             .child(pane_header(
@@ -1130,82 +1253,9 @@ impl CleaveApp {
                 loaded.right_info.as_ref(),
                 loaded.right_missing,
                 false,
+                1.0 - ratio,
             ))
-            .child(div().w(px(1.)).h(px(22.)).bg(theme.border))
-            .when(!compact, |this| {
-                this.child(
-                    div()
-                        .flex()
-                        .flex_shrink_0()
-                        .items_center()
-                        .gap_1()
-                        .child(badge(
-                            format!("+{}", stats.added),
-                            theme.success,
-                            theme.add_bg,
-                        ))
-                        .child(badge(
-                            format!("−{}", stats.removed),
-                            theme.danger,
-                            theme.delete_bg,
-                        ))
-                        .child(badge(
-                            format!("~{}", stats.modified),
-                            theme.warning,
-                            theme.modify_bg,
-                        )),
-                )
-            })
-            .child(
-                div()
-                    .flex()
-                    .flex_shrink_0()
-                    .items_center()
-                    .gap_1()
-                    .child(
-                        button(
-                            "prev-hunk",
-                            "‹",
-                            ButtonKind::Ghost,
-                            theme,
-                            cx.listener(|this, _, _, cx| {
-                                this.previous_hunk();
-                                cx.notify();
-                            }),
-                        )
-                        .w(px(26.))
-                        .px_0(),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(10.5))
-                            .font_family(FONT_CODE)
-                            .text_color(theme.text_muted)
-                            .child(format!("{current}/{hunk_count}")),
-                    )
-                    .child(
-                        button(
-                            "next-hunk",
-                            "›",
-                            ButtonKind::Ghost,
-                            theme,
-                            cx.listener(|this, _, _, cx| {
-                                this.next_hunk();
-                                cx.notify();
-                            }),
-                        )
-                        .w(px(26.))
-                        .px_0(),
-                    ),
-            )
-            .when(stats.is_empty(), |this| {
-                this.child(badge("identical", theme.success, theme.add_bg))
-            })
-            .when(loaded.editable && loaded.dirty() && !compact, |this| {
-                this.child(badge("unsaved", theme.warning, theme.modify_bg))
-            })
     }
-
     fn diff_body(&self, window: &Window, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let theme = self.theme;
         let Some(loaded) = self.files.loaded.as_ref() else {
@@ -1234,9 +1284,17 @@ impl CleaveApp {
                 .overflow_y_scroll()
                 .track_scroll(&self.files.wrap_scroll)
                 .bg(theme.background);
+            let ratio = self.files.pane_ratio.clamp(0.22, 0.78);
             for index in 0..row_count {
-                container =
-                    container.child(render_wrapped_row(loaded, index, theme, &weak, display));
+                container = container.child(render_wrapped_row(
+                    loaded,
+                    index,
+                    theme,
+                    &weak,
+                    display,
+                    ratio,
+                    1.0 - ratio,
+                ));
             }
             return container;
         }
@@ -1262,11 +1320,21 @@ impl CleaveApp {
                         let theme = this.theme;
                         let display = DisplayPrefs::from(&this.settings.editor);
                         let viewport = f32::from(_window.viewport_size().width);
-                        let max_offset = max_h_offset(loaded, &display, viewport);
+                        let ratio = this.files.pane_ratio.clamp(0.22, 0.78);
+                        let max_offset = max_h_offset(loaded, &display, viewport, ratio);
                         let h_offset = this.files.h_offset.clamp(0.0, max_offset);
                         range
                             .map(|index| {
-                                render_diff_row(loaded, index, theme, &row_weak, display, h_offset)
+                                render_diff_row(
+                                    loaded,
+                                    index,
+                                    theme,
+                                    &row_weak,
+                                    display,
+                                    h_offset,
+                                    ratio,
+                                    1.0 - ratio,
+                                )
                             })
                             .collect()
                     }),
@@ -1931,6 +1999,8 @@ fn render_wrapped_row(
     theme: Theme,
     weak: &gpui::WeakEntity<CleaveApp>,
     display: DisplayPrefs,
+    grow_left: f32,
+    grow_right: f32,
 ) -> Div {
     let Some(row) = loaded.diff.rows.get(index) else {
         return div();
@@ -1980,12 +2050,15 @@ fn render_wrapped_row(
         RowKind::Replace => theme.modify_bg,
     };
     let mut gutter = div()
+        .id(SharedString::from(format!("wrap-gutter-{index}")))
         .w(px(46.))
         .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
         .gap_1()
+        .cursor(gpui::CursorStyle::ResizeLeftRight)
+        .on_drag(PaneDrag, |_, _, _, cx| cx.new(|_| PaneDragPreview))
         .bg(gutter_bg);
     if let Some(hunk) = hunk
         && loaded.editable
@@ -2032,6 +2105,7 @@ fn render_wrapped_row(
             marker_left,
             row.kind == RowKind::Delete,
             display,
+            grow_left,
         ))
         .child(gutter)
         .child(wrapped_side(
@@ -2044,6 +2118,7 @@ fn render_wrapped_row(
             marker_right,
             false,
             display,
+            grow_right,
         ))
 }
 
@@ -2058,11 +2133,12 @@ fn wrapped_side(
     marker: &str,
     is_delete: bool,
     display: DisplayPrefs,
+    grow: f32,
 ) -> Div {
     let mut side = div()
         .flex()
         .items_start()
-        .flex_1()
+        .flex_basis(px(0.))
         .min_w(px(0.))
         .bg(bg)
         .child(
@@ -2097,6 +2173,7 @@ fn wrapped_side(
                 })
                 .child(marker.to_string()),
         );
+    side.style().flex_grow = Some(grow);
     if let Some(line) = line {
         side = side.child(wrapped_code_line(
             line,
@@ -2167,6 +2244,7 @@ fn wrapped_code_line(
         .child(StyledText::new(text).with_runs(runs))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_diff_row(
     loaded: &LoadedDiff,
     index: usize,
@@ -2174,6 +2252,8 @@ fn render_diff_row(
     weak: &gpui::WeakEntity<CleaveApp>,
     display: DisplayPrefs,
     h_offset: f32,
+    grow_left: f32,
+    grow_right: f32,
 ) -> Div {
     let Some(row) = loaded.diff.rows.get(index) else {
         return div();
@@ -2223,6 +2303,7 @@ fn render_diff_row(
         RowKind::Replace => theme.modify_bg,
     };
     let mut gutter = div()
+        .id(SharedString::from(format!("diff-gutter-{index}")))
         .w(px(46.))
         .h_full()
         .flex_shrink_0()
@@ -2230,6 +2311,8 @@ fn render_diff_row(
         .items_center()
         .justify_center()
         .gap_1()
+        .cursor(gpui::CursorStyle::ResizeLeftRight)
+        .on_drag(PaneDrag, |_, _, _, cx| cx.new(|_| PaneDragPreview))
         .bg(gutter_bg);
     if let Some(hunk) = hunk
         && loaded.editable
@@ -2282,6 +2365,7 @@ fn render_diff_row(
             true,
             display,
             h_offset,
+            grow_left,
         ))
         .child(gutter)
         .child(diff_side(
@@ -2296,6 +2380,7 @@ fn render_diff_row(
             false,
             display,
             h_offset,
+            grow_right,
         ))
 }
 
@@ -2336,6 +2421,7 @@ fn hunk_arrow(
             })
             .ok();
         })
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(glyph.to_string())
 }
 
@@ -2352,11 +2438,12 @@ fn diff_side(
     is_left: bool,
     display: DisplayPrefs,
     h_offset: f32,
+    grow: f32,
 ) -> Div {
     let mut side = div()
         .flex()
         .items_center()
-        .flex_1()
+        .flex_basis(px(0.))
         .min_w(px(0.))
         .h_full()
         .bg(bg)
@@ -2390,6 +2477,7 @@ fn diff_side(
                 })
                 .child(marker.to_string()),
         );
+    side.style().flex_grow = Some(grow);
     if let Some(line) = line {
         side = side.child(code_line(
             line,
