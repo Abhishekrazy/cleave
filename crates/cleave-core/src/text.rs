@@ -213,6 +213,32 @@ pub fn detect_line_ending(text: &str) -> LineEnding {
     }
 }
 
+/// Encode text in the same family it was read in, including a BOM when needed.
+pub fn encode(text: &str, encoding: Encoding) -> Vec<u8> {
+    match encoding {
+        Encoding::Utf8 | Encoding::Lossy => text.as_bytes().to_vec(),
+        Encoding::Utf8Bom => {
+            let mut bytes = vec![0xEF, 0xBB, 0xBF];
+            bytes.extend_from_slice(text.as_bytes());
+            bytes
+        }
+        Encoding::Utf16Le => {
+            let mut bytes = vec![0xFF, 0xFE];
+            for unit in text.encode_utf16() {
+                bytes.extend_from_slice(&unit.to_le_bytes());
+            }
+            bytes
+        }
+        Encoding::Utf16Be => {
+            let mut bytes = vec![0xFE, 0xFF];
+            for unit in text.encode_utf16() {
+                bytes.extend_from_slice(&unit.to_be_bytes());
+            }
+            bytes
+        }
+    }
+}
+
 /// Write text as UTF-8 with the given trailing newline style.
 pub fn write_text(path: &Path, text: &str) -> io::Result<()> {
     fs::write(path, text.as_bytes())
@@ -307,5 +333,21 @@ mod tests {
     fn formats_sizes() {
         assert_eq!(format_bytes(512), "512 B");
         assert_eq!(format_bytes(2048), "2.0 KB");
+    }
+
+    #[test]
+    fn encodes_back_to_the_original_family() {
+        for encoding in [
+            Encoding::Utf8,
+            Encoding::Utf8Bom,
+            Encoding::Utf16Le,
+            Encoding::Utf16Be,
+        ] {
+            let bytes = encode("héllo\nwörld", encoding);
+            let (text, decoded, binary) = decode(&bytes);
+            assert_eq!(text, "héllo\nwörld");
+            assert_eq!(decoded, encoding);
+            assert!(!binary);
+        }
     }
 }

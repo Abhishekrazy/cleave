@@ -180,6 +180,23 @@ fn test_diff(builder: &mut Builder) {
     );
 
     builder.check(
+        "diff: copy hunk",
+        (|| {
+            let diff = FileDiff::new("a\nb\nc\n", "a\nB\nc\n");
+            let (left, right) = crate::diff::copy_hunk(
+                &diff.left_lines,
+                &diff.right_lines,
+                &diff.hunks[0],
+                crate::diff::CopyDirection::RightToLeft,
+            );
+            if left.join("\n") != "a\nB\nc" || right.join("\n") != "a\nB\nc" {
+                return Err(format!("unexpected copy result: {left:?} / {right:?}"));
+            }
+            Ok("replacement copied right to left".to_string())
+        })(),
+    );
+
+    builder.check(
         "diff: large file",
         (|| {
             let left: String = (0..2000).map(|i| format!("line {i}\n")).collect();
@@ -285,6 +302,11 @@ fn test_text(builder: &mut Builder) {
             let (text, encoding, binary) = decode(&[0xEF, 0xBB, 0xBF, b'h', b'i']);
             if text != "hi" || binary {
                 return Err(format!("unexpected decode: {text:?} binary={binary}"));
+            }
+            let roundtrip = crate::text::encode(&text, encoding);
+            let (again, encoding_again, _) = decode(&roundtrip);
+            if again != text || encoding_again != encoding {
+                return Err("re-encoding did not round-trip".to_string());
             }
             Ok(encoding.label().to_string())
         })(),

@@ -10,7 +10,7 @@ use gpui::{
     uniform_list,
 };
 
-use cleave_core::diff::{FileDiff, RowKind};
+use cleave_core::diff::{CopyDirection, FileDiff, RowKind};
 use cleave_core::merge::{MergeResult, Resolution, Segment};
 use cleave_core::syntax::{Language, TokenKind, TokenSpan, highlight_lines};
 use cleave_core::text::{TextFile, read_text};
@@ -36,6 +36,10 @@ pub struct LoadedDiff {
     pub left_missing: bool,
     pub right_missing: bool,
     pub content_width: f32,
+    /// Both sides are real files that can be written.
+    pub editable: bool,
+    pub left_dirty: bool,
+    pub right_dirty: bool,
 }
 
 impl LoadedDiff {
@@ -57,6 +61,128 @@ impl LoadedDiff {
 
     pub fn is_binary(&self) -> bool {
         self.binary.is_some()
+    }
+
+    pub fn dirty(&self) -> bool {
+        self.left_dirty || self.right_dirty
+    }
+
+    fn line_ending(info: Option<&TextFile>) -> &'static str {
+        match info.map(|file| file.line_ending) {
+            Some(cleave_core::text::LineEnding::Crlf) => "\r\n",
+            Some(cleave_core::text::LineEnding::Cr) => "\r",
+            _ => "\n",
+        }
+    }
+
+    pub fn left_text(&self) -> String {
+        render_text(
+            &self.diff.left_lines,
+            self.diff.left_ends_with_newline,
+            Self::line_ending(self.left_info.as_ref()),
+        )
+    }
+
+    pub fn right_text(&self) -> String {
+        render_text(
+            &self.diff.right_lines,
+            self.diff.right_ends_with_newline,
+            Self::line_ending(self.right_info.as_ref()),
+        )
+    }
+
+    /// Copy one change block in the requested direction and rebuild the diff.
+    pub fn apply_hunk(
+        &mut self,
+        hunk_index: usize,
+        direction: CopyDirection,
+    ) -> Result<String, String> {
+        if !self.editable {
+            return Err("This diff is read-only".to_string());
+        }
+        let hunk = self
+            .diff
+            .hunks
+            .get(hunk_index)
+            .cloned()
+            .ok_or_else(|| "This change is no longer available".to_string())?;
+        let (left_lines, right_lines) = cleave_core::diff::copy_hunk(
+            &self.diff.left_lines,
+            &self.diff.right_lines,
+            &hunk,
+            direction,
+        );
+        let left_text = render_text(
+            &left_lines,
+            self.diff.left_ends_with_newline,
+            Self::line_ending(self.left_info.as_ref()),
+        );
+        let right_text = render_text(
+            &right_lines,
+            self.diff.right_ends_with_newline,
+            Self::line_ending(self.right_info.as_ref()),
+        );
+        let path_hint = self
+            .left_path
+            .as_deref()
+            .or(self.right_path.as_deref())
+            .unwrap_or(Path::new("file.txt"))
+            .to_path_buf();
+        let labels = (self.left_label.clone(), self.right_label.clone());
+        let mut rebuilt = load_texts(&left_text, &right_text, &labels.0, &labels.1, &path_hint)?;
+        rebuilt.left_path = self.left_path.clone();
+        rebuilt.right_path = self.right_path.clone();
+        rebuilt.left_info = self.left_info.clone();
+        rebuilt.right_info = self.right_info.clone();
+        rebuilt.left_missing = self.left_missing;
+        rebuilt.right_missing = self.right_missing;
+        rebuilt.editable = true;
+        rebuilt.left_dirty = self.left_dirty || direction == CopyDirection::RightToLeft;
+        rebuilt.right_dirty = self.right_dirty || direction == CopyDirection::LeftToRight;
+        *self = rebuilt;
+        Ok(match direction {
+            CopyDirection::LeftToRight => "Copied change A → B".to_string(),
+            CopyDirection::RightToLeft => "Copied change B → A".to_string(),
+        })
+    }
+
+    /// Write the edited sides back to disk. Returns the paths that were saved.
+    pub fn save(&mut self) -> Result<Vec<PathBuf>, String> {
+        if !self.editable {
+            return Err("This diff is read-only".to_string());
+        }
+        let mut saved = Vec::new();
+        if self.left_dirty {
+            let path = self
+                .left_path
+                .clone()
+                .ok_or_else(|| "No left file to save".to_string())?;
+            let encoding = self
+                .left_info
+                .as_ref()
+                .map(|file| file.encoding)
+                .unwrap_or(cleave_core::text::Encoding::Utf8);
+            let bytes = cleave_core::text::encode(&self.left_text(), encoding);
+            std::fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+            self.left_dirty = false;
+            saved.push(path);
+        }
+        if self.right_dirty {
+            let path = self
+                .right_path
+                .clone()
+                .ok_or_else(|| "No right file to save".to_string())?;
+            let encoding = self
+                .right_info
+                .as_ref()
+                .map(|file| file.encoding)
+                .unwrap_or(cleave_core::text::Encoding::Utf8);
+            let bytes = cleave_core::text::encode(&self.right_text(), encoding);
+            std::fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+            self.right_dirty = false;
+            saved.push(path);
+        }
+        Ok(saved)
     }
 }
 
@@ -87,6 +213,17 @@ fn read_side(path: Option<&Path>) -> Result<Option<TextFile>, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(format!("{}: {error}", path.display())),
     }
+}
+
+fn render_text(lines: &[String], ends_with_newline: bool, ending: &str) -> String {
+    if lines.is_empty() {
+        return String::new();
+    }
+    let mut text = lines.join(ending);
+    if ends_with_newline {
+        text.push_str(ending);
+    }
+    text
 }
 
 /// Load a two-way diff from disk. Missing files are treated as empty.
@@ -127,6 +264,9 @@ pub fn load_diff(left: Option<&Path>, right: Option<&Path>) -> Result<LoadedDiff
             left_missing: left.is_some_and(|path| !path.exists()),
             right_missing: right.is_some_and(|path| !path.exists()),
             content_width: 900.,
+            editable: false,
+            left_dirty: false,
+            right_dirty: false,
         });
     }
     let left_text = left_info
@@ -150,6 +290,8 @@ pub fn load_diff(left: Option<&Path>, right: Option<&Path>) -> Result<LoadedDiff
     loaded.right_info = right_info;
     loaded.left_missing = left.is_some_and(|path| !path.exists());
     loaded.right_missing = right.is_some_and(|path| !path.exists());
+    loaded.editable =
+        left.is_some_and(|path| path.exists()) && right.is_some_and(|path| path.exists());
     Ok(loaded)
 }
 
@@ -181,7 +323,7 @@ pub fn load_texts(
         .map(|line| line.chars().count())
         .max()
         .unwrap_or(0);
-    let content_width = ((max_cols as f32) * 7.3 + 230.0).clamp(900.0, 4200.0);
+    let content_width = ((max_cols as f32) * 7.3 + 276.0).clamp(940.0, 4300.0);
     Ok(LoadedDiff {
         left_label: left_label.to_string(),
         right_label: right_label.to_string(),
@@ -197,6 +339,9 @@ pub fn load_texts(
         left_missing: false,
         right_missing: false,
         content_width,
+        editable: false,
+        left_dirty: false,
+        right_dirty: false,
     })
 }
 
@@ -419,11 +564,29 @@ impl CleaveApp {
                     .px_3(),
                 );
         }
+        if !merge
+            && self
+                .files
+                .loaded
+                .as_ref()
+                .is_some_and(|loaded| loaded.editable && loaded.dirty())
+        {
+            actions = actions.child(
+                button(
+                    "save-diff-toolbar",
+                    "Save",
+                    ButtonKind::Primary,
+                    theme,
+                    cx.listener(|this, _, _, cx| this.save_diff(cx)),
+                )
+                .px_2(),
+            );
+        }
 
         div()
             .flex()
             .items_center()
-            .gap_3()
+            .gap_2()
             .h(px(58.))
             .px_4()
             .border_b_1()
@@ -605,13 +768,9 @@ impl CleaveApp {
             .child(body)
     }
 
-    fn diff_header(
-        &self,
-        loaded: &LoadedDiff,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn diff_header(&self, loaded: &LoadedDiff, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let theme = self.theme;
+        let compact = f32::from(window.viewport_size().width) < 1180.0;
         let stats = loaded.diff.stats;
         let hunk_count = loaded.diff.hunks.len();
         let current = if hunk_count == 0 {
@@ -689,9 +848,9 @@ impl CleaveApp {
         div()
             .flex()
             .items_center()
-            .gap_2()
+            .gap_1()
             .h(px(46.))
-            .px_3()
+            .px_2()
             .border_b_1()
             .border_color(theme.border)
             .bg(theme.surface)
@@ -711,33 +870,34 @@ impl CleaveApp {
                 false,
             ))
             .child(div().w(px(1.)).h(px(22.)).bg(theme.border))
-            .when(loaded.language != Language::Unknown, |this| {
-                this.child(badge(loaded.language.label(), theme.info, theme.selection))
+            .when(!compact, |this| {
+                this.child(
+                    div()
+                        .flex()
+                        .flex_shrink_0()
+                        .items_center()
+                        .gap_1()
+                        .child(badge(
+                            format!("+{}", stats.added),
+                            theme.success,
+                            theme.add_bg,
+                        ))
+                        .child(badge(
+                            format!("−{}", stats.removed),
+                            theme.danger,
+                            theme.delete_bg,
+                        ))
+                        .child(badge(
+                            format!("~{}", stats.modified),
+                            theme.warning,
+                            theme.modify_bg,
+                        )),
+                )
             })
             .child(
                 div()
                     .flex()
-                    .items_center()
-                    .gap_1()
-                    .child(badge(
-                        format!("+{}", stats.added),
-                        theme.success,
-                        theme.add_bg,
-                    ))
-                    .child(badge(
-                        format!("−{}", stats.removed),
-                        theme.danger,
-                        theme.delete_bg,
-                    ))
-                    .child(badge(
-                        format!("~{}", stats.modified),
-                        theme.warning,
-                        theme.modify_bg,
-                    )),
-            )
-            .child(
-                div()
-                    .flex()
+                    .flex_shrink_0()
                     .items_center()
                     .gap_1()
                     .child(
@@ -779,6 +939,9 @@ impl CleaveApp {
             .when(stats.is_empty(), |this| {
                 this.child(badge("identical", theme.success, theme.add_bg))
             })
+            .when(loaded.editable && loaded.dirty() && !compact, |this| {
+                this.child(badge("unsaved", theme.warning, theme.modify_bg))
+            })
     }
 
     fn diff_body(&self, window: &Window, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
@@ -800,6 +963,8 @@ impl CleaveApp {
         let viewport = f32::from(window.viewport_size().width);
         let width = loaded.content_width.max(viewport - 16.0).max(900.0);
         let scroll: UniformListScrollHandle = self.files.scroll.clone();
+        let weak = cx.entity().downgrade();
+        let row_weak = weak.clone();
         div()
             .id("diff-scroll")
             .flex_1()
@@ -810,13 +975,13 @@ impl CleaveApp {
                 uniform_list(
                     "diff-rows",
                     row_count,
-                    cx.processor(|this, range: std::ops::Range<usize>, _window, _cx| {
+                    cx.processor(move |this, range: std::ops::Range<usize>, _window, _cx| {
                         let Some(loaded) = this.files.loaded.as_ref() else {
                             return Vec::new();
                         };
                         let theme = this.theme;
                         range
-                            .map(|index| render_diff_row(loaded, index, theme))
+                            .map(|index| render_diff_row(loaded, index, theme, &row_weak))
                             .collect()
                     }),
                 )
@@ -1474,7 +1639,12 @@ fn merge_line(number: usize, line: &str, theme: Theme, bg: Option<gpui::Hsla>) -
     row
 }
 
-fn render_diff_row(loaded: &LoadedDiff, index: usize, theme: Theme) -> Div {
+fn render_diff_row(
+    loaded: &LoadedDiff,
+    index: usize,
+    theme: Theme,
+    weak: &gpui::WeakEntity<CleaveApp>,
+) -> Div {
     let Some(row) = loaded.diff.rows.get(index) else {
         return div();
     };
@@ -1503,6 +1673,58 @@ fn render_diff_row(loaded: &LoadedDiff, index: usize, theme: Theme) -> Div {
         RowKind::Insert | RowKind::Replace => "+",
         RowKind::Delete => " ",
     };
+    let hunk = loaded
+        .diff
+        .hunks
+        .iter()
+        .find(|hunk| index >= hunk.row_start && index < hunk.row_end);
+    let gutter_bg = match row.kind {
+        RowKind::Equal => theme.background,
+        RowKind::Delete => theme.delete_bg,
+        RowKind::Insert => theme.add_bg,
+        RowKind::Replace => theme.modify_bg,
+    };
+    let mut gutter = div()
+        .w(px(46.))
+        .h_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap_1()
+        .bg(gutter_bg);
+    if let Some(hunk) = hunk
+        && loaded.editable
+    {
+        // The copy arrows sit in the middle of the change block.
+        let arrow_row = hunk.row_start + (hunk.row_end - hunk.row_start - 1) / 2;
+        if index == arrow_row {
+            let hunk_index = loaded
+                .diff
+                .hunks
+                .iter()
+                .position(|candidate| candidate.row_start == hunk.row_start)
+                .unwrap_or(0);
+            if hunk.left_len > 0 {
+                gutter = gutter.child(hunk_arrow(
+                    hunk_index,
+                    CopyDirection::LeftToRight,
+                    "→",
+                    theme,
+                    weak.clone(),
+                ));
+            }
+            if hunk.right_len > 0 {
+                gutter = gutter.child(hunk_arrow(
+                    hunk_index,
+                    CopyDirection::RightToLeft,
+                    "←",
+                    theme,
+                    weak.clone(),
+                ));
+            }
+        }
+    }
 
     div()
         .flex()
@@ -1521,7 +1743,7 @@ fn render_diff_row(loaded: &LoadedDiff, index: usize, theme: Theme) -> Div {
             row.kind == RowKind::Delete,
             true,
         ))
-        .child(div().w(px(1.)).h_full().bg(theme.border.opacity(0.6)))
+        .child(gutter)
         .child(diff_side(
             row.right,
             right_line,
@@ -1533,6 +1755,46 @@ fn render_diff_row(loaded: &LoadedDiff, index: usize, theme: Theme) -> Div {
             false,
             false,
         ))
+}
+
+fn hunk_arrow(
+    hunk_index: usize,
+    direction: CopyDirection,
+    glyph: &str,
+    theme: Theme,
+    weak: gpui::WeakEntity<CleaveApp>,
+) -> gpui::Stateful<Div> {
+    div()
+        .id(SharedString::from(format!(
+            "hunk-arrow-{hunk_index}-{:?}",
+            direction
+        )))
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(20.))
+        .h(px(18.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(theme.accent.opacity(0.5))
+        .bg(theme.surface)
+        .text_color(theme.accent)
+        .text_size(px(12.))
+        .font_family(FONT_CODE)
+        .cursor_pointer()
+        .hover(move |style| {
+            style
+                .bg(theme.accent)
+                .text_color(theme.accent_text)
+                .border_color(theme.accent)
+        })
+        .on_click(move |_, _, app| {
+            weak.update(app, |this, cx| {
+                this.apply_hunk(hunk_index, direction, cx);
+            })
+            .ok();
+        })
+        .child(glyph.to_string())
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -4,6 +4,23 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- Directional merge arrows between the side-by-side panes. The `→` arrow copies
+  a change block to the right file, `←` copies it to the left, and the center
+  gutter shows a colored connector through the whole block.
+- In-memory editing for file comparisons with dirty tracking, an **unsaved**
+  badge, a toolbar **Save** button, and `Ctrl+S`. Saving writes only the sides
+  that were changed and preserves the original line endings.
+- A headless core check for copying hunks in both directions.
+
+### Fixed
+
+- Merge commits in the Git tab are compared against their first parent, so
+  their patches and file lists are no longer empty.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
@@ -24,4 +41,5 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.2.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.1.0

@@ -75,6 +75,16 @@ single-digit milliseconds.
 vector and writes the rendered result back to the working file when the user
 saves.
 
+## Applying changes
+
+A file-to-file diff is editable. `diff::copy_hunk` takes the two line vectors
+and a hunk and returns new vectors with the change block copied in the chosen
+direction. The UI recomputes the diff, highlighting and hunk list from the new
+text, tracks which side is dirty, and only writes a side when it has changed.
+`Ctrl+S` or the toolbar **Save** button writes the dirty sides back to disk;
+original line endings are preserved. Git snapshots and GitHub patches are
+loaded through a text-only path and stay read-only, so arrows are hidden there.
+
 ## Folder comparison
 
 `filesystem::compare_dirs` walks both trees, skipping a fixed ignore list, and

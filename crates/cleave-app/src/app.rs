@@ -7,6 +7,7 @@ use std::time::SystemTime;
 
 use gpui::{Context, FocusHandle, KeyDownEvent, SharedString, Window, div, prelude::*, px};
 
+use cleave_core::diff::CopyDirection;
 use cleave_core::filesystem::DirComparison;
 use cleave_core::git::GitStatusEntry;
 use cleave_core::github::{ChecksReport, PullFile, PullRequest, RepoSlug, User};
@@ -511,6 +512,54 @@ impl CleaveApp {
         self.open_paths_diff(Some(base), Some(ours), cx);
     }
 
+    pub fn apply_hunk(
+        &mut self,
+        hunk_index: usize,
+        direction: CopyDirection,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(loaded) = self.files.loaded.as_mut() else {
+            return;
+        };
+        match loaded.apply_hunk(hunk_index, direction) {
+            Ok(message) => {
+                let count = loaded.diff.hunks.len();
+                if count > 0 {
+                    self.files.current_hunk = self.files.current_hunk.min(count - 1);
+                }
+                self.status = Status::success(format!("{message} · Ctrl+S to save"));
+            }
+            Err(error) => {
+                self.status = Status::error(error);
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn save_diff(&mut self, cx: &mut Context<Self>) {
+        let Some(loaded) = self.files.loaded.as_mut() else {
+            self.status = Status::info("No diff to save");
+            cx.notify();
+            return;
+        };
+        match loaded.save() {
+            Ok(paths) if paths.is_empty() => {
+                self.status = Status::info("No unsaved changes");
+            }
+            Ok(paths) => {
+                let names: Vec<String> = paths
+                    .iter()
+                    .map(|path| path.display().to_string())
+                    .collect();
+                self.status = Status::success(format!("Saved {}", names.join(" and ")));
+            }
+            Err(error) => {
+                self.status = Status::error(error);
+            }
+        }
+        cx.notify();
+    }
+
     pub fn save_merged(&mut self, cx: &mut Context<Self>) {
         let Some(merge) = self.files.merged.as_mut() else {
             self.status = Status::error("Nothing to save");
@@ -983,7 +1032,7 @@ impl CleaveApp {
                 .text_size(px(10.5))
                 .font_family(FONT_CODE)
                 .text_color(theme.text_faint)
-                .child("v0.1.0 · GPL-3.0"),
+                .child(format!("v{} · GPL-3.0", cleave_core::VERSION)),
         );
 
         div()
@@ -1044,10 +1093,16 @@ impl CleaveApp {
             StatusKind::Success => theme.success,
             StatusKind::Error => theme.danger,
         };
-        let hint = if self.files.loaded.is_some() {
-            "F7 / Shift+F7 to walk changes"
+        let hint = if let Some(loaded) = self.files.loaded.as_ref().filter(|loaded| loaded.editable)
+        {
+            format!(
+                "{} · → / ← copy a change · Ctrl+S saves · F7 walks changes",
+                loaded.language.label()
+            )
+        } else if self.files.loaded.is_some() {
+            "F7 / Shift+F7 to walk changes".to_string()
         } else {
-            "Tip: pass two paths on the command line, or use Browse"
+            "Tip: pass two paths on the command line, or use Browse".to_string()
         };
         div()
             .flex()
@@ -1087,6 +1142,11 @@ impl CleaveApp {
         cx: &mut Context<Self>,
     ) {
         let key = event.keystroke.key.as_str();
+        let secondary = event.keystroke.modifiers.control || event.keystroke.modifiers.platform;
+        if secondary && key.eq_ignore_ascii_case("s") {
+            self.save_diff(cx);
+            return;
+        }
         match key {
             "f7" => {
                 if event.keystroke.modifiers.shift {

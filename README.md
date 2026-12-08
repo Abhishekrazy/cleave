@@ -18,7 +18,9 @@ Cleave is a native desktop application. No Electron, no web view, no C bindings 
 
 ### Files
 - Side-by-side diff with aligned rows, line numbers, syntax highlighting and word-level highlights on changed lines.
+- **Directional merge arrows** between the panes: click `→` to copy a change block to the right file, `←` to copy it to the left. The gutter colors track the change block, so matching lines are easy to follow.
 - `+ / − / ~` change counters and per-hunk navigation (`F7` / `Shift+F7`).
+- Edits stay in memory until you save: `Ctrl+S` writes the modified side back to disk, preserving the original encoding (UTF-8/BOM/UTF-16) and line ending. The **unsaved** badge and toolbar Save button make the state explicit.
 - Handles UTF-8 (including BOM), UTF-16 LE/BE, CRLF, missing final newlines, binary files and very large files.
 - Swap sides, browse for files, or pass paths on the command line.
 
@@ -107,6 +109,7 @@ Keyboard:
 | `F1` / `F2` / `F3` / `F4` | Files / Folders / Git / GitHub |
 | `F7` | Next change |
 | `Shift+F7` | Previous change |
+| `Ctrl+S` | Save the changed side(s) |
 | `Enter` (in a path field) | Run the comparison |
 | `Esc` | Leave the field |
 
@@ -156,7 +159,8 @@ docs/                 architecture notes and screenshots
 
 Cleave is a focused 0.1 release. Known limits:
 
-- Diffs are read-only; editing happens in the merged output only.
+- Diffs start read-only for Git snapshots and GitHub patches; file-to-file comparisons become editable once both sides exist on disk.
+- Edits are single-level (copy a block one way); there is no undo history yet.
 - Very long lines are clipped in the side-by-side view rather than soft-wrapped.
 - Git and GitHub integration are read-only (no staging, committing or reviewing).
 - Windows is the primary platform; Linux builds should work but are not yet part of CI.

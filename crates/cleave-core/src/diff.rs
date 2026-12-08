@@ -61,6 +61,43 @@ impl DiffStats {
     }
 }
 
+/// Direction in which a change block can be copied.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyDirection {
+    LeftToRight,
+    RightToLeft,
+}
+
+/// Copy one change block from one side to the other.
+///
+/// The hunk ranges come from a [`FileDiff`] over the same line vectors. The
+/// untouched parts of both files are preserved, so a sequence of copies behaves
+/// like resolving changes in a merge tool.
+pub fn copy_hunk(
+    left: &[String],
+    right: &[String],
+    hunk: &Hunk,
+    direction: CopyDirection,
+) -> (Vec<String>, Vec<String>) {
+    let mut left = left.to_vec();
+    let mut right = right.to_vec();
+    let left_start = hunk.left_start.min(left.len());
+    let left_end = (hunk.left_start + hunk.left_len).min(left.len());
+    let right_start = hunk.right_start.min(right.len());
+    let right_end = (hunk.right_start + hunk.right_len).min(right.len());
+    match direction {
+        CopyDirection::LeftToRight => {
+            let block: Vec<String> = left[left_start..left_end].to_vec();
+            right.splice(right_start..right_end, block);
+        }
+        CopyDirection::RightToLeft => {
+            let block: Vec<String> = right[right_start..right_end].to_vec();
+            left.splice(left_start..left_end, block);
+        }
+    }
+    (left, right)
+}
+
 /// Result of diffing two blocks of text.
 #[derive(Clone, Debug, Default)]
 pub struct FileDiff {
@@ -146,8 +183,16 @@ fn stats_for(rows: &[DiffRow]) -> DiffStats {
 fn hunks_for(rows: &[DiffRow]) -> Vec<Hunk> {
     let mut hunks = Vec::new();
     let mut i = 0;
+    let mut left_cursor = 0;
+    let mut right_cursor = 0;
     while i < rows.len() {
         if rows[i].kind == RowKind::Equal {
+            if let Some(left) = rows[i].left {
+                left_cursor = left + 1;
+            }
+            if let Some(right) = rows[i].right {
+                right_cursor = right + 1;
+            }
             i += 1;
             continue;
         }
@@ -156,23 +201,27 @@ fn hunks_for(rows: &[DiffRow]) -> Vec<Hunk> {
         let mut right_len = 0;
         let mut left_start = None;
         let mut right_start = None;
+        let left_insert_at = left_cursor;
+        let right_insert_at = right_cursor;
         while i < rows.len() && rows[i].kind != RowKind::Equal {
             if let Some(l) = rows[i].left {
                 left_start.get_or_insert(l);
                 left_len += 1;
+                left_cursor = l + 1;
             }
             if let Some(r) = rows[i].right {
                 right_start.get_or_insert(r);
                 right_len += 1;
+                right_cursor = r + 1;
             }
             i += 1;
         }
         hunks.push(Hunk {
             row_start: start,
             row_end: i,
-            left_start: left_start.unwrap_or(0),
+            left_start: left_start.unwrap_or(left_insert_at),
             left_len,
-            right_start: right_start.unwrap_or(0),
+            right_start: right_start.unwrap_or(right_insert_at),
             right_len,
         });
     }
@@ -646,5 +695,51 @@ mod tests {
         assert_eq!(diff.right_lines.len(), 2000);
         assert!(diff.stats.modified > 10);
         assert!(!diff.hunks.is_empty());
+    }
+
+    #[test]
+    fn copies_a_replacement_in_both_directions() {
+        let diff = FileDiff::new("a\nB\nc\n", "a\nX\nc\n");
+        let hunk = &diff.hunks[0];
+        let (_, right) = copy_hunk(
+            &diff.left_lines,
+            &diff.right_lines,
+            hunk,
+            CopyDirection::LeftToRight,
+        );
+        assert_eq!(right, vec!["a", "B", "c"]);
+        let (left, right) = copy_hunk(
+            &diff.left_lines,
+            &diff.right_lines,
+            hunk,
+            CopyDirection::RightToLeft,
+        );
+        assert_eq!(left, vec!["a", "X", "c"]);
+        assert_eq!(right, vec!["a", "X", "c"]);
+    }
+
+    #[test]
+    fn copies_insertions_and_deletions() {
+        let diff = FileDiff::new("a\nc\n", "a\nb\nc\n");
+        assert_eq!(diff.hunks[0].left_start, 1);
+        assert_eq!(diff.hunks[0].right_start, 1);
+        let (left, right) = copy_hunk(
+            &diff.left_lines,
+            &diff.right_lines,
+            &diff.hunks[0],
+            CopyDirection::RightToLeft,
+        );
+        assert_eq!(left, vec!["a", "b", "c"]);
+        assert_eq!(right, vec!["a", "b", "c"]);
+
+        let diff = FileDiff::new("a\nb\nc\n", "a\nc\n");
+        assert_eq!(diff.hunks[0].right_start, 1);
+        let (_, right) = copy_hunk(
+            &diff.left_lines,
+            &diff.right_lines,
+            &diff.hunks[0],
+            CopyDirection::LeftToRight,
+        );
+        assert_eq!(right, vec!["a", "b", "c"]);
     }
 }
