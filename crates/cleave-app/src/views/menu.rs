@@ -8,7 +8,7 @@ use std::process::Command;
 use gpui::{Div, MouseButton, Window, div, prelude::*, px};
 
 use crate::app::{CleaveApp, Mode, Status};
-use crate::theme::{FONT_CODE, Theme};
+use crate::theme::{FONT_CODE, Theme, ThemeMode};
 use crate::ui::{ButtonKind, button};
 
 impl CleaveApp {
@@ -40,6 +40,7 @@ impl CleaveApp {
     pub fn render_app_menu(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let theme = self.theme;
         let settings = &self.settings.editor;
+        let light_theme = self.settings.theme == ThemeMode::Light;
         let mut panel = div()
             .id("app-menu-panel")
             .absolute()
@@ -201,6 +202,21 @@ impl CleaveApp {
                         crate::session::clear();
                     }
                     cx.notify();
+                }),
+            ))
+            .child(menu_item(
+                "menu-light-theme",
+                "Light Theme",
+                None,
+                Some(light_theme),
+                theme,
+                cx.listener(|this, _, _, cx| {
+                    let next = if this.settings.theme == ThemeMode::Light {
+                        ThemeMode::Dark
+                    } else {
+                        ThemeMode::Light
+                    };
+                    this.apply_theme(next, cx);
                 }),
             ))
             .child(menu_separator(theme))
@@ -410,7 +426,7 @@ impl CleaveApp {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::black().opacity(0.5))
+            .bg(theme.backdrop)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.cancel_close(cx)),
@@ -663,7 +679,7 @@ impl CleaveApp {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::black().opacity(0.45))
+            .bg(theme.backdrop)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.close_about(cx)),

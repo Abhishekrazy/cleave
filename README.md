@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/cleave.png" width="96" alt="Cleave logo"></p>
+
 # Cleave
 
 [![CI](https://github.com/Abhishekrazy/cleave/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhishekrazy/cleave/actions/workflows/ci.yml)
@@ -112,6 +114,14 @@ Ready-made inputs for every mode live in [samples](samples/README.md).
 - **Text Filters** — exact, trailing-whitespace, or all-whitespace comparison. These affect matching only; saved files keep their original whitespace.
 
 ![Preferences](docs/screenshots/preferences.png)
+
+## Themes
+
+Cleave ships with a dark theme and a light theme. Switch from **☰ → Light Theme** or **Preferences → Editor → Appearance**; the choice is saved in your settings.
+
+The light palette keeps the same amber accent and green/red diff colours but uses a paper background, dark text and softer overlays for daytime use.
+
+![Light theme](docs/screenshots/light.png)
 
 ## Diff controls
 

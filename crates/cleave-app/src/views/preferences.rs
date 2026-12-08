@@ -6,7 +6,7 @@ use gpui::{Div, MouseButton, SharedString, Window, div, prelude::*, px};
 
 use crate::app::{CleaveApp, Field, PrefsTab, Status};
 use crate::settings::WhitespaceSetting;
-use crate::theme::{FONT_CODE, Theme};
+use crate::theme::{FONT_CODE, Theme, ThemeMode};
 use crate::ui::{ButtonKind, badge, button, key_hint, text_field};
 
 macro_rules! any_rows {
@@ -123,7 +123,7 @@ impl CleaveApp {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::black().opacity(0.55))
+            .bg(theme.backdrop)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.close_preferences(cx)),
@@ -182,6 +182,21 @@ impl CleaveApp {
         let theme = self.theme;
         let settings = &self.settings.editor;
         let rows = any_rows![
+            section("Appearance", theme),
+            toggle_row(
+                "pref-light-theme",
+                "Light theme",
+                self.settings.theme == ThemeMode::Light,
+                theme,
+                cx.listener(|this, _, _, cx| {
+                    let next = if this.settings.theme == ThemeMode::Light {
+                        ThemeMode::Dark
+                    } else {
+                        ThemeMode::Light
+                    };
+                    this.apply_theme(next, cx);
+                }),
+            ),
             section("Typography", theme),
             stepper_row(
                 "Font size",
@@ -906,7 +921,7 @@ impl CleaveApp {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::black().opacity(0.55))
+            .bg(theme.backdrop)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.close_shortcuts(cx)),

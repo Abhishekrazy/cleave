@@ -1,15 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Cleave's visual language: a dark, quiet shell that lets the diff carry the
-//! color.
+//! Cleave's visual language: a quiet shell that lets the diff carry the color.
 
 use gpui::{FontWeight, Hsla, rgb};
+use serde::{Deserialize, Serialize};
 
 pub const FONT_UI: &str = "Segoe UI";
 pub const FONT_CODE: &str = "Cascadia Mono";
 
 pub fn color(hex: u32) -> Hsla {
     Hsla::from(rgb(hex))
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    Dark,
+    Light,
+}
+
+impl ThemeMode {
+    pub fn theme(self) -> Theme {
+        match self {
+            ThemeMode::Dark => Theme::dark(),
+            ThemeMode::Light => Theme::light(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -38,6 +55,7 @@ pub struct Theme {
     pub modify_bg: Hsla,
     pub gutter: Hsla,
     pub conflict_bg: Hsla,
+    pub backdrop: Hsla,
     pub code_keyword: Hsla,
     pub code_string: Hsla,
     pub code_comment: Hsla,
@@ -75,6 +93,7 @@ impl Theme {
             modify_bg: color(0x221d12),
             gutter: color(0x7c8a98),
             conflict_bg: color(0x2a2114),
+            backdrop: gpui::black().opacity(0.55),
             code_keyword: color(0xe59ac0),
             code_string: color(0x9ed48a),
             code_comment: color(0x6d7d8c),
@@ -83,6 +102,44 @@ impl Theme {
             code_function: color(0x8fb8f2),
             code_property: color(0xd6c48f),
             code_tag: color(0xf08f6e),
+        }
+    }
+
+    pub fn light() -> Self {
+        Self {
+            background: color(0xf6f7f9),
+            surface: color(0xffffff),
+            surface_raised: color(0xf0f2f5),
+            surface_hover: color(0xe7ebf1),
+            border: color(0xe1e5eb),
+            border_strong: color(0xc9d1dc),
+            text: color(0x1c2430),
+            text_muted: color(0x556273),
+            text_faint: color(0x748190),
+            accent: color(0xb87400),
+            accent_soft: color(0xfff1d6),
+            accent_text: color(0xffffff),
+            selection: color(0xdbeafe),
+            danger: color(0xc13a3a),
+            success: color(0x1c7c45),
+            warning: color(0x966200),
+            info: color(0x1f6feb),
+            add_bg: color(0xe7f6ec),
+            add_word: color(0xc6ead3),
+            delete_bg: color(0xfdecec),
+            delete_word: color(0xf6c9cc),
+            modify_bg: color(0xfff4dc),
+            gutter: color(0x7b8796),
+            conflict_bg: color(0xf8e8c6),
+            backdrop: gpui::black().opacity(0.30),
+            code_keyword: color(0x9b2c86),
+            code_string: color(0x2f7d32),
+            code_comment: color(0x6d7a88),
+            code_number: color(0x9a5b00),
+            code_type: color(0x006d7d),
+            code_function: color(0x1a5fae),
+            code_property: color(0x8a6a1c),
+            code_tag: color(0xb23c19),
         }
     }
 

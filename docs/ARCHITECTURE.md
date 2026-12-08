@@ -117,6 +117,13 @@ file lists and patches. Text fields are custom lightweight widgets (`ui.rs`)
 that handle insertion, deletion, caret movement and paste without pulling in a
 full editor.
 
+The palette lives entirely in `theme.rs`. `ThemeMode` selects the dark or light
+`Theme`, and every surface, border, syntax token and diff tint is read from that
+struct, so switching themes only replaces the palette and repaints. Modal
+backdrops come from the theme as well.
+
+![Cleave logo](../assets/cleave.svg)
+
 Display preferences (font size, line numbers, whitespace, syntax, tab width)
 are read while rendering the virtualized rows; row height follows the configured
 font size so diffs stay aligned. Wrapping switches from the uniform virtual list

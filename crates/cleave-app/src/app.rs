@@ -14,7 +14,7 @@ use cleave_core::github::{ChecksReport, PullFile, PullRequest, RepoSlug, User};
 use cleave_core::merge::Resolution;
 
 use crate::settings::Settings;
-use crate::theme::{FONT_CODE, FONT_UI, Theme};
+use crate::theme::{FONT_CODE, FONT_UI, Theme, ThemeMode};
 use crate::ui::{ButtonKind, InputOutcome, InputState, badge, button};
 use crate::views;
 
@@ -220,8 +220,10 @@ pub struct CleaveApp {
 
 impl CleaveApp {
     pub fn new(cx: &mut Context<Self>) -> Self {
+        let settings = Settings::load();
+        let theme_mode = settings.theme;
         let mut app = Self {
-            theme: Theme::dark(),
+            theme: theme_mode.theme(),
             mode: Mode::Files,
             files: FilesState {
                 left: InputState::new(cx.focus_handle(), "Path to the left file"),
@@ -268,7 +270,7 @@ impl CleaveApp {
             status: Status::info("Ready"),
             root_focus: cx.focus_handle(),
             pending_github: false,
-            settings: Settings::load(),
+            settings,
             prefs_open: false,
             prefs_tab: PrefsTab::Editor,
             shortcuts_open: false,
@@ -402,6 +404,13 @@ impl CleaveApp {
 
     pub fn save_settings(&self) {
         let _ = self.settings.save();
+    }
+
+    pub fn apply_theme(&mut self, mode: ThemeMode, cx: &mut Context<Self>) {
+        self.settings.theme = mode;
+        self.theme = mode.theme();
+        self.save_settings();
+        cx.notify();
     }
 
     pub fn add_filter(&mut self, cx: &mut Context<Self>) {

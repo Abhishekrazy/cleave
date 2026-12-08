@@ -4,6 +4,17 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] - 2026-12-09
+
+### Added
+
+- A light theme alongside the existing dark theme, with a palette tuned for
+  paper-white surfaces, dark text, syntax colours and diff tints. Switch it from
+  the application menu or Preferences; the choice persists.
+- A new Cleave logo (`assets/cleave.svg` and PNG) showing two file pages with a
+  changed line each, merging through an amber diamond.
+- Theme-aware modal backdrops so dialogs are not over-dimmed in light mode.
+
 ## [0.3.4] - 2026-12-08
 
 ### Added
@@ -102,6 +113,7 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.3.5]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.5
 [0.3.4]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.4
 [0.3.3]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.3
 [0.3.2]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.2

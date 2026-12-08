@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use cleave_core::diff::WhitespaceMode;
 
+use crate::theme::ThemeMode;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WhitespaceSetting {
@@ -39,6 +41,7 @@ impl WhitespaceSetting {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub theme: ThemeMode,
     pub editor: EditorSettings,
     pub folders: FolderSettings,
     pub compare: CompareSettings,
