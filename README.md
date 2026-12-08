@@ -137,15 +137,23 @@ The header keeps only the mode tabs and a compact **☰** menu, which holds the 
 - **Save As…**, **Save All**, **Revert Files…**
 - **Open Externally**, **Refresh Comparison** (`F5`)
 - **Find…** (`Ctrl+F`) with a live match counter, previous/next and close
-- **View** toggles for line numbers, whitespace, wrapping and syntax highlighting
+- **View** toggles for line numbers, whitespace, wrapping, syntax highlighting and remembering the comparison
 - **Comparison** navigation for previous/next change
-- **Preferences**, **Keyboard Shortcuts**, **Help** and **About Cleave**
+- **Preferences**, **Keyboard Shortcuts**, **Help**, **About Cleave** and **Quit**
 
 Tabs and menu rows highlight on hover, and the active tab stays on the accent colour so the current cursor target and current mode are both visible.
 
 ![Application menu](docs/screenshots/menu.png)
 
 ![About Cleave](docs/screenshots/about.png)
+
+## Closing and restoring
+
+Closing the window or pressing `Ctrl+Q` with unsaved edits opens a confirmation dialog with **Save**, **Close without Saving** and **Cancel**. Each unsaved side is listed before you decide.
+
+The **Remember this comparison for the next launch** checkbox stores the left/right (and three-way base) paths and the pane split in `session.json`. On the next launch with no command-line paths, Cleave reopens that comparison and shows *Restored the previous comparison* in the status bar. Unchecking it clears the stored session.
+
+![Close confirmation](docs/screenshots/close.png)
 
 ## Keyboard reference
 
@@ -221,6 +229,7 @@ Cleave is a focused 0.1 release. Known limits:
 - Diffs start read-only for Git snapshots and GitHub patches; file-to-file comparisons become editable once both sides exist on disk.
 - Edits are single-level (copy a block one way); there is no undo history yet.
 - Wrapping is paused for diffs larger than 4,000 rows so very large files stay responsive; the status strip says so.
+- Session restore currently covers file comparisons (including three-way merges); folder, Git and GitHub snapshots are not stored.
 - Text filtering covers whitespace; custom regular-expression filters are not part of this release.
 - Find searches the current diff; Replace is not implemented yet.
 - Version-control ordering preferences (compare/merge pane order) are not implemented because Git and GitHub access is read-only.

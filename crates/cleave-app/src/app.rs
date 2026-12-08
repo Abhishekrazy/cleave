@@ -213,6 +213,9 @@ pub struct CleaveApp {
     pub find_query: InputState,
     pub find_matches: Vec<usize>,
     pub find_index: usize,
+    pub close_dialog_open: bool,
+    pub remember_session: bool,
+    pub force_close: bool,
 }
 
 impl CleaveApp {
@@ -279,6 +282,9 @@ impl CleaveApp {
             find_query: InputState::new(cx.focus_handle(), "Find in diff"),
             find_matches: Vec::new(),
             find_index: 0,
+            close_dialog_open: false,
+            remember_session: true,
+            force_close: false,
         };
         app.detect_initial_repo(cx);
         app.apply_cli(cx);
@@ -455,6 +461,7 @@ impl CleaveApp {
             self.pending_github = false;
             self.connect_github(cx);
         }
+        self.restore_session(cx);
     }
 
     pub fn input(&self, field: Field) -> &InputState {
@@ -1146,6 +1153,9 @@ impl Render for CleaveApp {
         if self.about_open {
             root = root.child(self.render_about(cx));
         }
+        if self.close_dialog_open {
+            root = root.child(self.render_close_dialog(cx));
+        }
         if self.status_menu.is_some() {
             root = root.child(self.render_status_menu(cx));
         }
@@ -1383,6 +1393,12 @@ impl CleaveApp {
         let secondary = event.keystroke.modifiers.control || event.keystroke.modifiers.platform;
         let alt = event.keystroke.modifiers.alt;
 
+        if self.close_dialog_open {
+            if key == "escape" {
+                self.cancel_close(cx);
+            }
+            return;
+        }
         if self.about_open || self.app_menu_open {
             if key == "escape" {
                 self.about_open = false;
@@ -1447,7 +1463,7 @@ impl CleaveApp {
             return;
         }
         if secondary && key.eq_ignore_ascii_case("q") {
-            cx.quit();
+            self.request_quit(window, cx);
             return;
         }
         if secondary && key.eq_ignore_ascii_case("f") {

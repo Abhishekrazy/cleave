@@ -189,6 +189,20 @@ impl CleaveApp {
                     cx.notify();
                 }),
             ))
+            .child(menu_item(
+                "menu-remember",
+                "Remember This Comparison",
+                None,
+                Some(self.remember_session),
+                theme,
+                cx.listener(|this, _, _, cx| {
+                    this.remember_session = !this.remember_session;
+                    if !this.remember_session {
+                        crate::session::clear();
+                    }
+                    cx.notify();
+                }),
+            ))
             .child(menu_separator(theme))
             .child(menu_section("Comparison", theme))
             .child(menu_item(
@@ -231,6 +245,14 @@ impl CleaveApp {
                 None,
                 theme,
                 cx.listener(|this, _, _, cx| this.open_about(cx)),
+            ))
+            .child(menu_item(
+                "menu-quit",
+                "Quit",
+                Some("Ctrl+Q"),
+                None,
+                theme,
+                cx.listener(|this, _, window, cx| this.request_quit(window, cx)),
             ));
 
         div()
@@ -244,6 +266,307 @@ impl CleaveApp {
                 cx.listener(|this, _, _, cx| this.close_app_menu(cx)),
             )
             .child(panel)
+    }
+
+    pub fn render_close_dialog(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+        let theme = self.theme;
+        let loaded = self.files.loaded.as_ref();
+        let mut docs = div().flex().flex_col().gap_1();
+        if let Some(loaded) = loaded {
+            if loaded.left_dirty && loaded.editable {
+                docs = docs.child(close_doc_row("A", &loaded.left_name(), theme));
+            }
+            if loaded.right_dirty && loaded.editable {
+                docs = docs.child(close_doc_row("B", &loaded.right_name(), theme));
+            }
+        }
+        if self.files.merged.is_some() {
+            docs = docs.child(close_doc_row("M", "merged output", theme));
+        }
+        let remember = self.remember_session;
+        let card = div()
+            .id("close-card")
+            .flex()
+            .flex_col()
+            .w(px(500.))
+            .gap_3()
+            .p_4()
+            .rounded(px(12.))
+            .border_1()
+            .border_color(theme.border_strong)
+            .bg(theme.surface)
+            .shadow_lg()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _, _, cx| cx.stop_propagation()),
+            )
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .font_weight(Theme::ui_bold())
+                    .child("Save changes before closing?"),
+            )
+            .child(
+                div()
+                    .text_size(px(11.5))
+                    .text_color(theme.text_muted)
+                    .child("If you don't save, changes will be permanently lost."),
+            )
+            .child(docs)
+            .child(
+                div()
+                    .id("remember-session")
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .h(px(30.))
+                    .px_2()
+                    .rounded(px(5.))
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(theme.surface_hover))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.remember_session = !this.remember_session;
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(px(16.))
+                            .rounded(px(3.))
+                            .border_1()
+                            .border_color(if remember {
+                                theme.accent
+                            } else {
+                                theme.border_strong
+                            })
+                            .bg(if remember {
+                                theme.accent
+                            } else {
+                                theme.surface
+                            })
+                            .text_color(theme.accent_text)
+                            .text_size(px(10.))
+                            .child(if remember { "✓" } else { "" }),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(theme.text)
+                            .child("Remember this comparison for the next launch"),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(
+                        button(
+                            "close-without-save",
+                            "Close without Saving",
+                            ButtonKind::Danger,
+                            theme,
+                            cx.listener(|this, _, _, cx| this.discard_and_close(cx)),
+                        )
+                        .h(px(30.)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                button(
+                                    "close-cancel",
+                                    "Cancel",
+                                    ButtonKind::Ghost,
+                                    theme,
+                                    cx.listener(|this, _, _, cx| this.cancel_close(cx)),
+                                )
+                                .h(px(30.)),
+                            )
+                            .child(
+                                button(
+                                    "close-save",
+                                    "Save",
+                                    ButtonKind::Primary,
+                                    theme,
+                                    cx.listener(|this, _, _, cx| this.save_and_close(cx)),
+                                )
+                                .h(px(30.)),
+                            ),
+                    ),
+            );
+
+        div()
+            .id("close-backdrop")
+            .absolute()
+            .top(px(0.))
+            .left(px(0.))
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui::black().opacity(0.5))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.cancel_close(cx)),
+            )
+            .child(card)
+    }
+
+    pub fn request_quit(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        self.app_menu_open = false;
+        if self.force_close {
+            cx.quit();
+            return;
+        }
+        if self.close_dialog_open {
+            return;
+        }
+        if self.has_unsaved() {
+            self.close_dialog_open = true;
+            cx.notify();
+            return;
+        }
+        self.persist_session();
+        self.force_close = true;
+        cx.quit();
+    }
+
+    pub fn should_close_window(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.force_close {
+            return true;
+        }
+        if self.close_dialog_open {
+            return false;
+        }
+        if self.has_unsaved() {
+            self.close_dialog_open = true;
+            self.app_menu_open = false;
+            cx.notify();
+            return false;
+        }
+        self.persist_session();
+        true
+    }
+
+    pub fn save_and_close(&mut self, cx: &mut Context<Self>) {
+        if self.files.merged.is_some() {
+            self.save_merged(cx);
+        } else {
+            self.save_diff(cx);
+        }
+        if self.has_unsaved() {
+            self.close_dialog_open = true;
+            cx.notify();
+            return;
+        }
+        self.persist_session();
+        self.force_close = true;
+        self.close_dialog_open = false;
+        cx.quit();
+    }
+
+    pub fn discard_and_close(&mut self, cx: &mut Context<Self>) {
+        self.persist_session();
+        self.force_close = true;
+        self.close_dialog_open = false;
+        cx.quit();
+    }
+
+    pub fn cancel_close(&mut self, cx: &mut Context<Self>) {
+        self.close_dialog_open = false;
+        cx.notify();
+    }
+
+    fn has_unsaved(&self) -> bool {
+        if self
+            .files
+            .loaded
+            .as_ref()
+            .is_some_and(|loaded| loaded.dirty())
+        {
+            return true;
+        }
+        if let Some(merge) = self.files.merged.as_ref() {
+            return std::fs::read_to_string(&merge.ours_path)
+                .map(|ours| ours != merge.output)
+                .unwrap_or(true);
+        }
+        false
+    }
+
+    fn persist_session(&self) {
+        if !self.remember_session {
+            crate::session::clear();
+            return;
+        }
+        let (left, right, base) = if let Some(loaded) = self.files.loaded.as_ref() {
+            (
+                loaded
+                    .left_path
+                    .as_ref()
+                    .map(|path| absolute_path(path))
+                    .unwrap_or_else(|| self.files.left.trimmed().to_string()),
+                loaded
+                    .right_path
+                    .as_ref()
+                    .map(|path| absolute_path(path))
+                    .unwrap_or_else(|| self.files.right.trimmed().to_string()),
+                absolute_path(std::path::Path::new(self.files.base.trimmed())),
+            )
+        } else {
+            (
+                absolute_path(std::path::Path::new(self.files.left.trimmed())),
+                absolute_path(std::path::Path::new(self.files.right.trimmed())),
+                absolute_path(std::path::Path::new(self.files.base.trimmed())),
+            )
+        };
+        if left.is_empty() && right.is_empty() {
+            crate::session::clear();
+            return;
+        }
+        let _ = crate::session::save(&crate::session::Session {
+            left,
+            right,
+            base,
+            pane_ratio: self.files.pane_ratio,
+        });
+    }
+
+    pub fn restore_session(&mut self, cx: &mut Context<Self>) {
+        if self.mode != Mode::Files
+            || self.files.loaded.is_some()
+            || !self.files.left.trimmed().is_empty()
+            || !self.files.right.trimmed().is_empty()
+            || std::env::args().count() > 1
+        {
+            return;
+        }
+        let Some(session) = crate::session::load() else {
+            return;
+        };
+        if session.left.is_empty() && session.right.is_empty() {
+            return;
+        }
+        self.files.left.set(session.left);
+        self.files.right.set(session.right);
+        self.files.base.set(session.base.clone());
+        self.files.pane_ratio = session.pane_ratio.clamp(0.22, 0.78);
+        self.files.merge = !session.base.is_empty();
+        if self.files.merge {
+            self.merge_files();
+        } else {
+            self.compare_files();
+        }
+        if self.files.loaded.is_some() {
+            self.status = Status::info("Restored the previous comparison");
+        }
+        cx.notify();
     }
 
     pub fn render_about(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
@@ -568,6 +891,55 @@ impl CleaveApp {
     }
 }
 
+fn absolute_path(path: &std::path::Path) -> String {
+    if path.as_os_str().is_empty() {
+        return String::new();
+    }
+    path.canonicalize()
+        .unwrap_or_else(|_| path.to_path_buf())
+        .to_string_lossy()
+        .to_string()
+}
+
+fn close_doc_row(tag: &str, name: &str, theme: Theme) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .h(px(32.))
+        .px_2()
+        .rounded(px(5.))
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.background)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(16.))
+                .rounded(px(3.))
+                .bg(theme.accent)
+                .text_color(theme.accent_text)
+                .text_size(px(10.))
+                .child("✓"),
+        )
+        .child(
+            div()
+                .text_size(px(11.5))
+                .font_family(FONT_CODE)
+                .text_color(theme.text)
+                .child(format!("{tag}  {name}")),
+        )
+        .child(div().flex_1())
+        .child(
+            div()
+                .text_size(px(10.))
+                .text_color(theme.warning)
+                .child("unsaved"),
+        )
+}
+
 fn menu_item<F>(
     id: &'static str,
     label: &'static str,
@@ -584,7 +956,7 @@ where
         .flex()
         .items_center()
         .gap_2()
-        .h(px(27.))
+        .h(px(25.))
         .px_2()
         .rounded(px(5.))
         .text_size(px(12.))

@@ -3,7 +3,7 @@ members = ["crates/cleave-core", "crates/cleave-app"]
 resolver = "2"
 
 [workspace.package]
-version = "0.3.3"
+version = "0.3.4"
 edition = "2024"
 rust-version = "1.88"
 license = "GPL-3.0-or-later"
@@ -21,6 +21,7 @@ ureq = { version = "2.12", default-features = false, features = ["tls", "json", 
 lto = "thin"
 codegen-units = 1
 strip = true
+
 
 
 

@@ -141,6 +141,12 @@ navigation and Help/About; Find adds a search bar that scans both sides of every
 row and scrolls to matches. Forced encoding reloads decode the original bytes
 again; Latin-1 is included for legacy files.
 
+The platform window's should-close callback is intercepted. Unsaved sides open a
+modal confirmation instead of closing; Save writes them, Close without Saving
+discards them, and Cancel returns control. On any successful quit the last file
+comparison paths and pane split are written to `session.json` (when the remember
+box is checked); startup restores it only when no command-line paths were given.
+
 Files opened from Git are marked as a **Git snapshot**: the path fields are
 cleared because the two sides are revision blobs, not working-tree files.
 

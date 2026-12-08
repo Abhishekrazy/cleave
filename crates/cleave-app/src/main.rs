@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod session;
 mod settings;
 mod theme;
 mod ui;
@@ -38,7 +39,17 @@ fn main() {
             )
             .expect("could not open the Cleave window");
         handle
-            .update(cx, |app, _window, cx| app.after_window(cx))
+            .update(cx, |app, window, cx| {
+                app.after_window(cx);
+                let weak = cx.entity().downgrade();
+                window.on_window_should_close(cx, move |_window, cx| {
+                    let mut allow = false;
+                    let _ = weak.update(cx, |app, cx| {
+                        allow = app.should_close_window(cx);
+                    });
+                    allow
+                });
+            })
             .ok();
         cx.activate(true);
     });

@@ -4,6 +4,17 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4] - 2026-12-08
+
+### Added
+
+- A close confirmation dialog listing unsaved sides, with Save, Close without
+  Saving and Cancel. It is shown for the window close button and `Ctrl+Q`.
+- Optional session restore: the last file comparison paths and pane split are
+  written to `session.json` and reopened on the next launch when no paths are
+  given on the command line.
+- Menu actions for Quit and About.
+
 ## [0.3.3] - 2026-12-08
 
 ### Added
@@ -91,6 +102,7 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.3.4]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.4
 [0.3.3]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.3
 [0.3.2]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.1
