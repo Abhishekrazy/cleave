@@ -254,6 +254,8 @@ impl CleaveApp {
                         rows,
                         cx.processor(move |this, range: std::ops::Range<usize>, _window, _app| {
                             let theme = this.theme;
+                            let show_size = this.settings.folders.show_size;
+                            let show_modified = this.settings.folders.show_modified;
                             range
                                 .filter_map(|index| {
                                     let entry = entries.get(index)?;
@@ -263,6 +265,8 @@ impl CleaveApp {
                                         left_root.clone(),
                                         right_root.clone(),
                                         weak.clone(),
+                                        show_size,
+                                        show_modified,
                                     ))
                                 })
                                 .collect::<Vec<_>>()
@@ -364,6 +368,8 @@ fn folder_row(
     left_root: PathBuf,
     right_root: PathBuf,
     weak: gpui::WeakEntity<CleaveApp>,
+    show_size: bool,
+    show_modified: bool,
 ) -> gpui::Stateful<Div> {
     let (fg, bg, label) = match entry.status {
         EntryStatus::Same => (theme.text_faint, theme.surface_raised, "="),
@@ -378,6 +384,13 @@ fn folder_row(
         .as_ref()
         .or(entry.left.as_ref())
         .map(|info| info.size_label())
+        .unwrap_or_default();
+    let modified = entry
+        .right
+        .as_ref()
+        .or(entry.left.as_ref())
+        .and_then(|info| info.modified)
+        .map(format_modified)
         .unwrap_or_default();
     let display = entry.display.clone();
     let (parent, name) = match display.rsplit_once('/') {
@@ -439,9 +452,47 @@ fn folder_row(
         )
         .child(
             div()
-                .text_size(px(10.5))
-                .font_family(FONT_CODE)
-                .text_color(theme.text_faint)
-                .child(size),
+                .flex()
+                .items_center()
+                .gap_3()
+                .when(show_size, |this| {
+                    this.child(
+                        div()
+                            .text_size(px(10.5))
+                            .font_family(FONT_CODE)
+                            .text_color(theme.text_faint)
+                            .child(size),
+                    )
+                })
+                .when(show_modified, |this| {
+                    this.child(
+                        div()
+                            .text_size(px(10.5))
+                            .font_family(FONT_CODE)
+                            .text_color(theme.text_faint)
+                            .child(modified),
+                    )
+                }),
         )
+}
+
+fn format_modified(time: std::time::SystemTime) -> String {
+    let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else {
+        return String::new();
+    };
+    let Ok(then) = time.duration_since(std::time::UNIX_EPOCH) else {
+        return String::new();
+    };
+    let seconds = now.as_secs().saturating_sub(then.as_secs());
+    if seconds < 60 {
+        "just now".to_string()
+    } else if seconds < 3600 {
+        format!("{}m ago", seconds / 60)
+    } else if seconds < 86_400 {
+        format!("{}h ago", seconds / 3600)
+    } else if seconds < 86_400 * 365 {
+        format!("{}d ago", seconds / 86_400)
+    } else {
+        format!("{}y ago", seconds / (86_400 * 365))
+    }
 }

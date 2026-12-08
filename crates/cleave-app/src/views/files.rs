@@ -10,16 +10,38 @@ use gpui::{
     uniform_list,
 };
 
-use cleave_core::diff::{CopyDirection, FileDiff, RowKind};
+use cleave_core::diff::{CopyDirection, FileDiff, RowKind, WhitespaceMode};
 use cleave_core::merge::{MergeResult, Resolution, Segment};
 use cleave_core::syntax::{Language, TokenKind, TokenSpan, highlight_lines};
 use cleave_core::text::{TextFile, read_text};
 
 use crate::app::{CleaveApp, Field, Mode};
+use crate::settings::EditorSettings;
 use crate::theme::{FONT_CODE, FONT_UI, Theme};
 use crate::ui::{ButtonKind, badge, button, key_hint, text_field};
 
-const LINE_HEIGHT: f32 = 21.0;
+#[derive(Clone, Copy, Debug)]
+struct DisplayPrefs {
+    row_height: f32,
+    font_size: f32,
+    show_line_numbers: bool,
+    show_whitespace: bool,
+    syntax_highlighting: bool,
+    tab_width: usize,
+}
+
+impl DisplayPrefs {
+    fn from(settings: &EditorSettings) -> Self {
+        Self {
+            row_height: settings.row_height(),
+            font_size: settings.font_size(),
+            show_line_numbers: settings.show_line_numbers,
+            show_whitespace: settings.show_whitespace,
+            syntax_highlighting: settings.syntax_highlighting,
+            tab_width: settings.tab_width(),
+        }
+    }
+}
 
 pub struct LoadedDiff {
     pub left_label: String,
@@ -40,6 +62,7 @@ pub struct LoadedDiff {
     pub editable: bool,
     pub left_dirty: bool,
     pub right_dirty: bool,
+    pub whitespace_mode: WhitespaceMode,
 }
 
 impl LoadedDiff {
@@ -129,7 +152,14 @@ impl LoadedDiff {
             .unwrap_or(Path::new("file.txt"))
             .to_path_buf();
         let labels = (self.left_label.clone(), self.right_label.clone());
-        let mut rebuilt = load_texts(&left_text, &right_text, &labels.0, &labels.1, &path_hint)?;
+        let mut rebuilt = load_texts_with_mode(
+            &left_text,
+            &right_text,
+            &labels.0,
+            &labels.1,
+            &path_hint,
+            self.whitespace_mode,
+        )?;
         rebuilt.left_path = self.left_path.clone();
         rebuilt.right_path = self.right_path.clone();
         rebuilt.left_info = self.left_info.clone();
@@ -137,6 +167,9 @@ impl LoadedDiff {
         rebuilt.left_missing = self.left_missing;
         rebuilt.right_missing = self.right_missing;
         rebuilt.editable = true;
+        rebuilt.whitespace_mode = self.whitespace_mode;
+        rebuilt.language = self.language;
+        rebuilt.rebuild_highlighting();
         rebuilt.left_dirty = self.left_dirty || direction == CopyDirection::RightToLeft;
         rebuilt.right_dirty = self.right_dirty || direction == CopyDirection::LeftToRight;
         *self = rebuilt;
@@ -144,6 +177,18 @@ impl LoadedDiff {
             CopyDirection::LeftToRight => "Copied change A → B".to_string(),
             CopyDirection::RightToLeft => "Copied change B → A".to_string(),
         })
+    }
+
+    pub fn rebuild_highlighting(&mut self) {
+        if self.language == Language::Unknown {
+            self.left_spans.clear();
+            self.right_spans.clear();
+            return;
+        }
+        self.left_spans =
+            cleave_core::syntax::highlight_lines_for(self.language, &self.diff.left_lines);
+        self.right_spans =
+            cleave_core::syntax::highlight_lines_for(self.language, &self.diff.right_lines);
     }
 
     /// Write the edited sides back to disk. Returns the paths that were saved.
@@ -227,7 +272,11 @@ fn render_text(lines: &[String], ends_with_newline: bool, ending: &str) -> Strin
 }
 
 /// Load a two-way diff from disk. Missing files are treated as empty.
-pub fn load_diff(left: Option<&Path>, right: Option<&Path>) -> Result<LoadedDiff, String> {
+pub fn load_diff_with_mode(
+    left: Option<&Path>,
+    right: Option<&Path>,
+    whitespace: WhitespaceMode,
+) -> Result<LoadedDiff, String> {
     let left_info = read_side(left)?;
     let right_info = read_side(right)?;
     let left_label = left
@@ -267,6 +316,7 @@ pub fn load_diff(left: Option<&Path>, right: Option<&Path>) -> Result<LoadedDiff
             editable: false,
             left_dirty: false,
             right_dirty: false,
+            whitespace_mode: WhitespaceMode::Exact,
         });
     }
     let left_text = left_info
@@ -277,12 +327,13 @@ pub fn load_diff(left: Option<&Path>, right: Option<&Path>) -> Result<LoadedDiff
         .as_ref()
         .map(|file| file.text.clone())
         .unwrap_or_default();
-    let mut loaded = load_texts(
+    let mut loaded = load_texts_with_mode(
         &left_text,
         &right_text,
         &left_label,
         &right_label,
         language_path,
+        whitespace,
     )?;
     loaded.left_path = left.map(Path::to_path_buf);
     loaded.right_path = right.map(Path::to_path_buf);
@@ -303,7 +354,25 @@ pub fn load_texts(
     right_label: &str,
     path_hint: &Path,
 ) -> Result<LoadedDiff, String> {
-    let diff = FileDiff::new(left_text, right_text);
+    load_texts_with_mode(
+        left_text,
+        right_text,
+        left_label,
+        right_label,
+        path_hint,
+        WhitespaceMode::Exact,
+    )
+}
+
+pub fn load_texts_with_mode(
+    left_text: &str,
+    right_text: &str,
+    left_label: &str,
+    right_label: &str,
+    path_hint: &Path,
+    whitespace: WhitespaceMode,
+) -> Result<LoadedDiff, String> {
+    let diff = FileDiff::new_with_whitespace(left_text, right_text, whitespace);
     let language = Language::from_path(path_hint);
     let left_spans = if language == Language::Unknown {
         Vec::new()
@@ -342,6 +411,7 @@ pub fn load_texts(
         editable: false,
         left_dirty: false,
         right_dirty: false,
+        whitespace_mode: whitespace,
     })
 }
 
@@ -387,11 +457,87 @@ impl CleaveApp {
         if self.files.merge {
             root = root.child(self.merge_body(window, cx));
         } else if let Some(loaded) = &self.files.loaded {
-            root = root.child(self.diff_view(loaded, window, cx));
+            root = root
+                .child(self.diff_view(loaded, window, cx))
+                .child(self.render_file_controls(cx));
         } else {
             root = root.child(self.files_empty_state(window, cx));
         }
         root
+    }
+
+    fn render_file_controls(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+        let theme = self.theme;
+        let Some(loaded) = self.files.loaded.as_ref() else {
+            return div().id("file-controls-empty");
+        };
+        let encoding = loaded
+            .left_info
+            .as_ref()
+            .map(|info| info.encoding.label())
+            .unwrap_or("UTF-8");
+        div()
+            .id("file-controls")
+            .flex()
+            .items_center()
+            .justify_end()
+            .gap_1()
+            .h(px(28.))
+            .px_3()
+            .border_t_1()
+            .border_color(theme.border)
+            .bg(theme.surface)
+            .child(
+                div()
+                    .text_size(px(10.5))
+                    .font_family(FONT_CODE)
+                    .text_color(theme.text_faint)
+                    .child(format!(
+                        "{} · {} lines",
+                        loaded.language.label(),
+                        loaded
+                            .diff
+                            .left_lines
+                            .len()
+                            .max(loaded.diff.right_lines.len())
+                    )),
+            )
+            .child(crate::app::status_button(
+                "file-display",
+                "Display",
+                theme,
+                self.status_menu == Some(crate::app::StatusMenu::Display),
+                cx.listener(|this, _, window, cx| {
+                    this.toggle_status_menu(crate::app::StatusMenu::Display, window, cx)
+                }),
+            ))
+            .child(crate::app::status_button(
+                "file-encoding",
+                encoding,
+                theme,
+                self.status_menu == Some(crate::app::StatusMenu::Encoding),
+                cx.listener(|this, _, window, cx| {
+                    this.toggle_status_menu(crate::app::StatusMenu::Encoding, window, cx)
+                }),
+            ))
+            .child(crate::app::status_button(
+                "file-syntax",
+                loaded.language.label(),
+                theme,
+                self.status_menu == Some(crate::app::StatusMenu::Syntax),
+                cx.listener(|this, _, window, cx| {
+                    this.toggle_status_menu(crate::app::StatusMenu::Syntax, window, cx)
+                }),
+            ))
+            .child(crate::app::status_button(
+                "file-goto",
+                format!("Ln {}", self.current_line),
+                theme,
+                self.status_menu == Some(crate::app::StatusMenu::Goto),
+                cx.listener(|this, _, window, cx| {
+                    this.toggle_status_menu(crate::app::StatusMenu::Goto, window, cx)
+                }),
+            ))
     }
 
     fn files_toolbar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -980,8 +1126,9 @@ impl CleaveApp {
                             return Vec::new();
                         };
                         let theme = this.theme;
+                        let display = DisplayPrefs::from(&this.settings.editor);
                         range
-                            .map(|index| render_diff_row(loaded, index, theme, &row_weak))
+                            .map(|index| render_diff_row(loaded, index, theme, &row_weak, display))
                             .collect()
                     }),
                 )
@@ -1644,6 +1791,7 @@ fn render_diff_row(
     index: usize,
     theme: Theme,
     weak: &gpui::WeakEntity<CleaveApp>,
+    display: DisplayPrefs,
 ) -> Div {
     let Some(row) = loaded.diff.rows.get(index) else {
         return div();
@@ -1729,7 +1877,7 @@ fn render_diff_row(
     div()
         .flex()
         .w_full()
-        .h(px(LINE_HEIGHT))
+        .h(px(display.row_height))
         .border_b_1()
         .border_color(theme.border.opacity(0.18))
         .child(diff_side(
@@ -1742,6 +1890,7 @@ fn render_diff_row(
             marker_left,
             row.kind == RowKind::Delete,
             true,
+            display,
         ))
         .child(gutter)
         .child(diff_side(
@@ -1754,6 +1903,7 @@ fn render_diff_row(
             marker_right,
             false,
             false,
+            display,
         ))
 }
 
@@ -1808,6 +1958,7 @@ fn diff_side(
     marker: &str,
     is_delete: bool,
     is_left: bool,
+    display: DisplayPrefs,
 ) -> Div {
     let mut side = div()
         .flex()
@@ -1818,17 +1969,17 @@ fn diff_side(
         .bg(bg)
         .child(
             div()
-                .w(px(48.))
+                .w(px(if display.show_line_numbers { 48. } else { 10. }))
                 .flex_shrink_0()
                 .pr_2()
                 .flex()
                 .justify_end()
-                .text_size(px(10.))
+                .text_size(px((display.font_size - 1.0).max(8.0)))
                 .font_family(FONT_CODE)
                 .text_color(theme.gutter)
                 .child(match line_index {
-                    Some(index) => (index + 1).to_string(),
-                    None => String::new(),
+                    Some(index) if display.show_line_numbers => (index + 1).to_string(),
+                    _ => String::new(),
                 }),
         )
         .child(
@@ -1837,7 +1988,7 @@ fn diff_side(
                 .flex_shrink_0()
                 .flex()
                 .justify_center()
-                .text_size(px(11.))
+                .text_size(px((display.font_size - 0.5).max(9.0)))
                 .font_family(FONT_CODE)
                 .text_color(if is_delete {
                     theme.danger
@@ -1857,6 +2008,7 @@ fn diff_side(
             } else {
                 theme.add_word
             },
+            display,
         ));
     } else if line_index.is_none() {
         side = side.child(div().flex_1().h_full().bg(theme.surface.opacity(0.15)));
@@ -1870,7 +2022,13 @@ fn code_line(
     changed: &[Range<usize>],
     theme: Theme,
     changed_bg: gpui::Hsla,
+    display: DisplayPrefs,
 ) -> Div {
+    let spans = if display.syntax_highlighting {
+        spans
+    } else {
+        &[]
+    };
     let segments = styled_segments(line, spans, changed, theme);
     let mut row = div()
         .flex()
@@ -1884,14 +2042,17 @@ fn code_line(
         return row.child(" ");
     }
     for segment in segments {
-        let text = segment.text.replace('\t', "    ");
+        let mut text = segment.text.replace('\t', &" ".repeat(display.tab_width));
+        if display.show_whitespace {
+            text = text.replace(' ', "·");
+        }
         if text.is_empty() {
             continue;
         }
         let mut child = div()
             .whitespace_nowrap()
             .flex_shrink_0()
-            .text_size(px(11.5))
+            .text_size(px(display.font_size))
             .font_family(FONT_CODE)
             .text_color(segment.color);
         if segment.changed {

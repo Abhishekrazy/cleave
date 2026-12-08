@@ -26,8 +26,16 @@ pub const DEFAULT_IGNORES: &[&str] = &[
 
 #[derive(Clone, Debug, Default)]
 pub struct CompareOptions {
-    /// Extra names to skip, on top of [`DEFAULT_IGNORES`].
+    /// Extra name patterns to skip, on top of [`DEFAULT_IGNORES`].
+    /// Wildcards `*` and `?` are supported.
     pub ignore: Vec<String>,
+    /// Skip symbolic links entirely instead of comparing their targets.
+    pub ignore_symlinks: bool,
+    /// Compare by size and modification time only (no content hashing).
+    pub shallow: bool,
+    /// Apply the built-in ignore list (`.git`, `target`, …). Applications that
+    /// manage their own filter list can turn this off.
+    pub use_default_ignores: bool,
     /// Files bigger than this are compared by size and timestamp only.
     pub hash_limit: u64,
     /// Maximum directory depth (0 = unlimited).
@@ -38,14 +46,58 @@ impl CompareOptions {
     pub fn new() -> Self {
         Self {
             ignore: Vec::new(),
+            ignore_symlinks: false,
+            shallow: false,
+            use_default_ignores: true,
             hash_limit: 8 * 1024 * 1024,
             max_depth: 0,
         }
     }
 
     fn is_ignored(&self, name: &str) -> bool {
-        DEFAULT_IGNORES.contains(&name) || self.ignore.iter().any(|i| i == name)
+        (self.use_default_ignores
+            && DEFAULT_IGNORES
+                .iter()
+                .any(|pattern| wildcard_match(pattern, name)))
+            || self
+                .ignore
+                .iter()
+                .any(|pattern| wildcard_match(pattern, name))
     }
+}
+
+/// Case-insensitive wildcard matching for file names. `*` matches any run of
+/// characters and `?` matches exactly one character.
+pub fn wildcard_match(pattern: &str, text: &str) -> bool {
+    let pattern: Vec<char> = pattern.chars().collect();
+    let text: Vec<char> = text.chars().collect();
+    let (mut p, mut t) = (0usize, 0usize);
+    let mut star: Option<usize> = None;
+    let mut star_text = 0usize;
+    while t < text.len() {
+        if p < pattern.len() && (pattern[p] == '?' || eq_fold(pattern[p], text[t])) {
+            p += 1;
+            t += 1;
+        } else if p < pattern.len() && pattern[p] == '*' {
+            star = Some(p);
+            star_text = t;
+            p += 1;
+        } else if let Some(star_pos) = star {
+            p = star_pos + 1;
+            star_text += 1;
+            t = star_text;
+        } else {
+            return false;
+        }
+    }
+    while p < pattern.len() && pattern[p] == '*' {
+        p += 1;
+    }
+    p == pattern.len()
+}
+
+fn eq_fold(a: char, b: char) -> bool {
+    a.eq_ignore_ascii_case(&b)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -332,6 +384,9 @@ fn walk(
         } else {
             EntryKind::Other
         };
+        if kind == EntryKind::Symlink && options.ignore_symlinks {
+            continue;
+        }
         let link_target = if kind == EntryKind::Symlink {
             fs::read_link(&path).ok()
         } else {
@@ -382,6 +437,16 @@ fn classify(
                     (
                         EntryStatus::Modified,
                         Some("link target changed".to_string()),
+                    )
+                };
+            }
+            if options.shallow {
+                return if l.size == r.size && l.modified == r.modified {
+                    (EntryStatus::Same, Some("shallow".to_string()))
+                } else {
+                    (
+                        EntryStatus::Modified,
+                        Some("size or time changed".to_string()),
                     )
                 };
             }
@@ -519,6 +584,35 @@ mod tests {
         write(&left.join("src/main.rs"), "fn main() {}");
         write(&right.join("src/main.rs"), "fn main() {}");
         let comparison = compare_dirs(&left, &right, &CompareOptions::new()).unwrap();
+        assert_eq!(comparison.stats.total, 1);
+        assert_eq!(comparison.stats.same, 1);
+        fs::remove_dir_all(&left).ok();
+        fs::remove_dir_all(&right).ok();
+    }
+
+    #[test]
+    fn wildcard_patterns() {
+        assert!(wildcard_match("*.tmp", "cache.tmp"));
+        assert!(wildcard_match("*.tmp", "CACHE.TMP"));
+        assert!(wildcard_match(".git", ".git"));
+        assert!(!wildcard_match(".git", "src/.git"));
+        assert!(wildcard_match("file?.rs", "file1.rs"));
+        assert!(!wildcard_match("file?.rs", "file10.rs"));
+        assert!(wildcard_match("*", "anything"));
+        assert!(!wildcard_match("code*", "encode"));
+    }
+
+    #[test]
+    fn extra_patterns_skip_matching_names() {
+        let left = temp_dir("patterns-left");
+        let right = temp_dir("patterns-right");
+        write(&left.join("keep.rs"), "same");
+        write(&right.join("keep.rs"), "same");
+        write(&left.join("scratch.tmp"), "a");
+        write(&right.join("scratch.tmp"), "b");
+        let mut options = CompareOptions::new();
+        options.ignore.push("*.tmp".to_string());
+        let comparison = compare_dirs(&left, &right, &options).unwrap();
         assert_eq!(comparison.stats.total, 1);
         assert_eq!(comparison.stats.same, 1);
         fs::remove_dir_all(&left).ok();

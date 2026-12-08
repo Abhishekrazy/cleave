@@ -102,6 +102,32 @@ cleave --repo . --github                           # open the GitHub tab
 
 Ready-made inputs for every mode live in [samples](samples/README.md).
 
+## Preferences
+
+`Ctrl+,` or the **Prefs** button opens a tabbed preferences dialog. Changes are written to `%APPDATA%\Cleave\settings.json` (or `~/.config/cleave/settings.json`) immediately.
+
+- **Editor** — font size, tab width, line numbers, whitespace rendering, syntax highlighting.
+- **Folder Comparisons** — shallow size/timestamp comparison, ignore symbolic links, size and modification-time columns.
+- **File Filters** — wildcard patterns (`*`, `?`) that are skipped during folder scans, with per-rule enable/disable and add/remove.
+- **Text Filters** — exact, trailing-whitespace, or all-whitespace comparison. These affect matching only; saved files keep their original whitespace.
+
+![Preferences](docs/screenshots/preferences.png)
+
+## Per-file controls
+
+A slim strip above the status bar controls how the open comparison is displayed:
+
+- **Display** — line numbers, whitespace, syntax highlighting.
+- **Encoding** — re-open both sides as UTF-8, UTF-8 BOM, UTF-16 LE/BE or Latin-1. Saving preserves the selected encoding.
+- **Syntax** — override the detected language for highlighting.
+- **Ln** — jump to a line number.
+
+## Keyboard reference
+
+`F1` or the **?** button opens a reference grouped by General, Tabs, Panes, File comparison, Folder comparison and GitHub.
+
+![Keyboard shortcuts](docs/screenshots/shortcuts.png)
+
 Keyboard:
 
 | Key | Action |
@@ -109,9 +135,19 @@ Keyboard:
 | `F1` / `F2` / `F3` / `F4` | Files / Folders / Git / GitHub |
 | `F7` | Next change |
 | `Shift+F7` | Previous change |
+| `Alt+↓` / `Alt+↑` | Next / previous change |
+| `Alt+→` / `Alt+←` | Copy the current change right / left |
 | `Ctrl+S` | Save the changed side(s) |
+| `Ctrl+O` / `Ctrl+Shift+O` | Choose left / right file |
+| `Ctrl+,` | Preferences |
+| `F1` | Keyboard shortcut reference |
+| `F2` / `F3` / `F4` | Folders / Git / GitHub |
+| `Ctrl+W` | Close the current comparison |
+| `Ctrl+Q` | Quit |
+| `Ctrl+1…4` | Files / Folders / Git / GitHub |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous mode |
 | `Enter` (in a path field) | Run the comparison |
-| `Esc` | Leave the field |
+| `Esc` | Close a dialog or leave a field |
 
 ## GitHub authentication
 
@@ -162,6 +198,8 @@ Cleave is a focused 0.1 release. Known limits:
 - Diffs start read-only for Git snapshots and GitHub patches; file-to-file comparisons become editable once both sides exist on disk.
 - Edits are single-level (copy a block one way); there is no undo history yet.
 - Very long lines are clipped in the side-by-side view rather than soft-wrapped.
+- Text filtering covers whitespace; custom regular-expression filters are not part of this release.
+- Version-control ordering preferences (compare/merge pane order) are not implemented because Git and GitHub access is read-only.
 - Git and GitHub integration are read-only (no staging, committing or reviewing).
 - Windows is the primary platform; Linux builds should work but are not yet part of CI.
 

@@ -844,16 +844,18 @@ dependencies = [
 
 [[package]]
 name = "cleave-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cleave-core",
  "gpui",
  "rfd",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "cleave-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",

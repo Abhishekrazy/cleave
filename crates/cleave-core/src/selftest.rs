@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::diff::FileDiff;
+use crate::diff::{FileDiff, WhitespaceMode};
 use crate::filesystem::{CompareOptions, compare_dirs};
 use crate::git::GitRepo;
 use crate::github::{GitHubClient, RepoSlug, resolve_token};
@@ -180,6 +180,21 @@ fn test_diff(builder: &mut Builder) {
     );
 
     builder.check(
+        "diff: whitespace filter",
+        (|| {
+            let diff = FileDiff::new_with_whitespace(
+                "let a = 1;\n",
+                "let a=1;\n",
+                WhitespaceMode::IgnoreAll,
+            );
+            if !diff.is_identical() {
+                return Err(format!("expected equality, got {:?}", diff.stats));
+            }
+            Ok("all whitespace ignored".to_string())
+        })(),
+    );
+
+    builder.check(
         "diff: copy hunk",
         (|| {
             let diff = FileDiff::new("a\nb\nc\n", "a\nB\nc\n");
@@ -307,6 +322,12 @@ fn test_text(builder: &mut Builder) {
             let (again, encoding_again, _) = decode(&roundtrip);
             if again != text || encoding_again != encoding {
                 return Err("re-encoding did not round-trip".to_string());
+            }
+            let latin = crate::text::encode("café", crate::text::Encoding::Latin1);
+            let (latin_text, latin_binary) =
+                crate::text::decode_as(&latin, crate::text::Encoding::Latin1);
+            if latin_text != "café" || latin_binary {
+                return Err("Latin-1 round-trip failed".to_string());
             }
             Ok(encoding.label().to_string())
         })(),

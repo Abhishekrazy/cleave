@@ -15,16 +15,26 @@ pub enum Encoding {
     Utf8Bom,
     Utf16Le,
     Utf16Be,
+    Latin1,
     Lossy,
 }
 
 impl Encoding {
+    pub const ALL: [Encoding; 5] = [
+        Encoding::Utf8,
+        Encoding::Utf8Bom,
+        Encoding::Utf16Le,
+        Encoding::Utf16Be,
+        Encoding::Latin1,
+    ];
+
     pub fn label(&self) -> &'static str {
         match self {
             Encoding::Utf8 => "UTF-8",
             Encoding::Utf8Bom => "UTF-8 BOM",
             Encoding::Utf16Le => "UTF-16 LE",
             Encoding::Utf16Be => "UTF-16 BE",
+            Encoding::Latin1 => "Latin-1",
             Encoding::Lossy => "UTF-8 (lossy)",
         }
     }
@@ -213,6 +223,73 @@ pub fn detect_line_ending(text: &str) -> LineEnding {
     }
 }
 
+/// Read a file as text with an explicitly selected encoding.
+pub fn read_text_as(path: &Path, encoding: Encoding) -> io::Result<TextFile> {
+    let meta = fs::metadata(path)?;
+    if meta.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "path is a directory",
+        ));
+    }
+    let mut file = fs::File::open(path)?;
+    let mut bytes = Vec::new();
+    file.by_ref()
+        .take(MAX_TEXT_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    let truncated = bytes.len() as u64 > MAX_TEXT_BYTES;
+    if truncated {
+        bytes.truncate(MAX_TEXT_BYTES as usize);
+    }
+    let (text, binary) = decode_as(&bytes, encoding);
+    let line_ending = detect_line_ending(&text);
+    Ok(TextFile {
+        text,
+        encoding,
+        line_ending,
+        byte_len: meta.len(),
+        binary,
+        truncated,
+    })
+}
+
+/// Decode bytes using a forced encoding, skipping a matching BOM when present.
+pub fn decode_as(bytes: &[u8], encoding: Encoding) -> (String, bool) {
+    match encoding {
+        Encoding::Utf8 | Encoding::Lossy => {
+            let body = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+            if looks_binary(body) {
+                return (String::new(), true);
+            }
+            match std::str::from_utf8(body) {
+                Ok(text) => (text.to_string(), false),
+                Err(_) => (String::from_utf8_lossy(body).into_owned(), false),
+            }
+        }
+        Encoding::Utf8Bom => {
+            let body = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+            if looks_binary(body) {
+                return (String::new(), true);
+            }
+            (String::from_utf8_lossy(body).into_owned(), false)
+        }
+        Encoding::Utf16Le => {
+            let body = bytes.strip_prefix(&[0xFF, 0xFE]).unwrap_or(bytes);
+            (decode_utf16(body, true), false)
+        }
+        Encoding::Utf16Be => {
+            let body = bytes.strip_prefix(&[0xFE, 0xFF]).unwrap_or(bytes);
+            (decode_utf16(body, false), false)
+        }
+        Encoding::Latin1 => {
+            if bytes.contains(&0) {
+                return (String::new(), true);
+            }
+            (bytes.iter().map(|byte| *byte as char).collect(), false)
+        }
+    }
+}
+
 /// Encode text in the same family it was read in, including a BOM when needed.
 pub fn encode(text: &str, encoding: Encoding) -> Vec<u8> {
     match encoding {
@@ -236,6 +313,10 @@ pub fn encode(text: &str, encoding: Encoding) -> Vec<u8> {
             }
             bytes
         }
+        Encoding::Latin1 => text
+            .chars()
+            .map(|ch| if (ch as u32) <= 0xFF { ch as u8 } else { b'?' })
+            .collect(),
     }
 }
 
@@ -349,5 +430,10 @@ mod tests {
             assert_eq!(decoded, encoding);
             assert!(!binary);
         }
+
+        let bytes = encode("café\nnaïve", Encoding::Latin1);
+        let (text, binary) = decode_as(&bytes, Encoding::Latin1);
+        assert_eq!(text, "café\nnaïve");
+        assert!(!binary);
     }
 }

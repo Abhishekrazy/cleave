@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use gpui::{Context, FocusHandle, KeyDownEvent, SharedString, Window, div, prelude::*, px};
+use gpui::{Context, Div, FocusHandle, KeyDownEvent, SharedString, Window, div, prelude::*, px};
 
 use cleave_core::diff::CopyDirection;
 use cleave_core::filesystem::DirComparison;
@@ -13,8 +13,9 @@ use cleave_core::git::GitStatusEntry;
 use cleave_core::github::{ChecksReport, PullFile, PullRequest, RepoSlug, User};
 use cleave_core::merge::Resolution;
 
+use crate::settings::Settings;
 use crate::theme::{FONT_CODE, FONT_UI, Theme};
-use crate::ui::{InputOutcome, InputState, badge};
+use crate::ui::{ButtonKind, InputOutcome, InputState, badge, button};
 use crate::views;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +49,42 @@ pub enum Field {
     FolderFilter,
     GitPath,
     GithubFilter,
+    NewFilter,
+    GotoLine,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrefsTab {
+    Editor,
+    Folders,
+    FileFilters,
+    TextFilters,
+}
+
+impl PrefsTab {
+    pub const ALL: [PrefsTab; 4] = [
+        PrefsTab::Editor,
+        PrefsTab::Folders,
+        PrefsTab::FileFilters,
+        PrefsTab::TextFilters,
+    ];
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            PrefsTab::Editor => "Editor",
+            PrefsTab::Folders => "Folder Comparisons",
+            PrefsTab::FileFilters => "File Filters",
+            PrefsTab::TextFilters => "Text Filters",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatusMenu {
+    Display,
+    Encoding,
+    Syntax,
+    Goto,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,6 +195,14 @@ pub struct CleaveApp {
     pub status: Status,
     pub root_focus: FocusHandle,
     pub pending_github: bool,
+    pub settings: Settings,
+    pub prefs_open: bool,
+    pub prefs_tab: PrefsTab,
+    pub shortcuts_open: bool,
+    pub status_menu: Option<StatusMenu>,
+    pub new_filter: InputState,
+    pub goto_line: InputState,
+    pub current_line: usize,
 }
 
 impl CleaveApp {
@@ -207,6 +252,14 @@ impl CleaveApp {
             status: Status::info("Ready"),
             root_focus: cx.focus_handle(),
             pending_github: false,
+            settings: Settings::load(),
+            prefs_open: false,
+            prefs_tab: PrefsTab::Editor,
+            shortcuts_open: false,
+            status_menu: None,
+            new_filter: InputState::new(cx.focus_handle(), "*.tmp"),
+            goto_line: InputState::new(cx.focus_handle(), "Line number"),
+            current_line: 1,
         };
         app.detect_initial_repo(cx);
         app.apply_cli(cx);
@@ -322,6 +375,60 @@ impl CleaveApp {
         cx.notify();
     }
 
+    pub fn save_settings(&self) {
+        let _ = self.settings.save();
+    }
+
+    pub fn add_filter(&mut self, cx: &mut Context<Self>) {
+        let pattern = self.new_filter.trimmed().to_string();
+        if pattern.is_empty() {
+            return;
+        }
+        if !self
+            .settings
+            .folders
+            .filters
+            .iter()
+            .any(|rule| rule.pattern == pattern)
+        {
+            self.settings
+                .folders
+                .filters
+                .push(crate::settings::FilterRule::new(pattern.clone()));
+            self.save_settings();
+            self.status = Status::success(format!("Added filter {pattern}"));
+        }
+        self.new_filter.clear();
+        cx.notify();
+    }
+
+    pub fn go_to_line(&mut self, cx: &mut Context<Self>) {
+        let Ok(line) = self.goto_line.trimmed().parse::<usize>() else {
+            self.status = Status::error("Enter a valid line number");
+            cx.notify();
+            return;
+        };
+        let Some(loaded) = self.files.loaded.as_ref() else {
+            return;
+        };
+        let row = loaded
+            .diff
+            .rows
+            .iter()
+            .position(|row| {
+                row.left.is_some_and(|index| index + 1 >= line)
+                    || row.right.is_some_and(|index| index + 1 >= line)
+            })
+            .unwrap_or(loaded.diff.rows.len().saturating_sub(1));
+        self.files
+            .scroll
+            .scroll_to_item(row, gpui::ScrollStrategy::Top);
+        self.current_line = line;
+        self.status = Status::info(format!("Line {line}"));
+        self.status_menu = None;
+        cx.notify();
+    }
+
     /// Work that needs the window to exist: deferred network connections and
     /// other one-shot startup effects.
     pub fn after_window(&mut self, cx: &mut Context<Self>) {
@@ -341,6 +448,8 @@ impl CleaveApp {
             Field::FolderFilter => &self.folders.filter,
             Field::GitPath => &self.git.path,
             Field::GithubFilter => &self.github.filter,
+            Field::NewFilter => &self.new_filter,
+            Field::GotoLine => &self.goto_line,
         }
     }
 
@@ -354,6 +463,8 @@ impl CleaveApp {
             Field::FolderFilter => &mut self.folders.filter,
             Field::GitPath => &mut self.git.path,
             Field::GithubFilter => &mut self.github.filter,
+            Field::NewFilter => &mut self.new_filter,
+            Field::GotoLine => &mut self.goto_line,
         }
     }
 
@@ -385,6 +496,8 @@ impl CleaveApp {
                 Field::FolderFilter => cx.notify(),
                 Field::GitPath => self.open_repo_from_field(window, cx),
                 Field::GithubFilter => cx.notify(),
+                Field::NewFilter => self.add_filter(cx),
+                Field::GotoLine => self.go_to_line(cx),
             },
             InputOutcome::Unchanged => {}
         }
@@ -424,7 +537,11 @@ impl CleaveApp {
         let left_path = (!left.is_empty()).then(|| PathBuf::from(&left));
         let right_path = (!right.is_empty()).then(|| PathBuf::from(&right));
         self.files.path_mode = false;
-        match views::files::load_diff(left_path.as_deref(), right_path.as_deref()) {
+        match views::files::load_diff_with_mode(
+            left_path.as_deref(),
+            right_path.as_deref(),
+            self.settings.compare.whitespace.to_mode(),
+        ) {
             Ok(loaded) => {
                 let changed = loaded.diff.stats.changed();
                 self.files.error = None;
@@ -587,7 +704,13 @@ impl CleaveApp {
             self.folders.comparison = None;
             return;
         }
-        let options = cleave_core::filesystem::CompareOptions::new();
+        let options = cleave_core::filesystem::CompareOptions {
+            ignore: self.settings.active_filters(),
+            ignore_symlinks: self.settings.folders.ignore_symlinks,
+            shallow: self.settings.folders.shallow,
+            use_default_ignores: false,
+            ..cleave_core::filesystem::CompareOptions::new()
+        };
         match cleave_core::filesystem::compare_dirs(Path::new(&left), Path::new(&right), &options) {
             Ok(comparison) => {
                 let differences = comparison.stats.differences();
@@ -778,6 +901,19 @@ impl CleaveApp {
         cx.notify();
     }
 
+    pub fn activate_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
+        self.mode = mode;
+        self.status_menu = None;
+        if mode == Mode::GitHub {
+            if self.github.user.is_none() && !self.github.loading {
+                self.connect_github(cx);
+            } else if self.github.pulls.is_empty() && !self.github.loading {
+                self.refresh_pulls(cx);
+            }
+        }
+        cx.notify();
+    }
+
     pub fn open_github(&mut self, cx: &mut Context<Self>) {
         self.mode = Mode::GitHub;
         if self.github.user.is_none() && !self.github.loading {
@@ -939,9 +1075,10 @@ impl Render for CleaveApp {
             Mode::Git => self.render_git(window, cx),
             Mode::GitHub => self.render_github(window, cx),
         };
-        let status = self.render_status_bar();
+        let status = self.render_status_bar(cx);
 
-        div()
+        let mut root = div()
+            .relative()
             .flex()
             .flex_col()
             .size_full()
@@ -953,7 +1090,17 @@ impl Render for CleaveApp {
             }))
             .child(header)
             .child(div().flex_1().min_h(px(0.)).child(body))
-            .child(status)
+            .child(status);
+        if self.prefs_open {
+            root = root.child(self.render_preferences(cx));
+        }
+        if self.shortcuts_open {
+            root = root.child(self.render_shortcuts(cx));
+        }
+        if self.status_menu.is_some() {
+            root = root.child(self.render_status_menu(cx));
+        }
+        root
     }
 }
 
@@ -982,10 +1129,7 @@ impl CleaveApp {
                     .hover(move |style| style.bg(theme.surface_raised).text_color(theme.text));
             }
             tabs = tabs.child(tab.on_click(cx.listener(move |this, _, window, cx| {
-                this.mode = mode;
-                if mode == Mode::GitHub && this.github.user.is_none() {
-                    this.connect_github(cx);
-                }
+                this.activate_mode(mode, cx);
                 window.focus(&this.root_focus);
                 cx.notify();
             })));
@@ -1027,13 +1171,36 @@ impl CleaveApp {
                     ),
             );
         }
-        right = right.child(
-            div()
-                .text_size(px(10.5))
-                .font_family(FONT_CODE)
-                .text_color(theme.text_faint)
-                .child(format!("v{} · GPL-3.0", cleave_core::VERSION)),
-        );
+        right = right
+            .child(
+                button(
+                    "header-prefs",
+                    "Prefs",
+                    ButtonKind::Ghost,
+                    theme,
+                    cx.listener(|this, _, _, cx| this.open_preferences(cx)),
+                )
+                .h(px(28.)),
+            )
+            .child(
+                button(
+                    "header-shortcuts",
+                    "?",
+                    ButtonKind::Ghost,
+                    theme,
+                    cx.listener(|this, _, _, cx| this.open_shortcuts(cx)),
+                )
+                .w(px(28.))
+                .h(px(28.))
+                .px_0(),
+            )
+            .child(
+                div()
+                    .text_size(px(10.5))
+                    .font_family(FONT_CODE)
+                    .text_color(theme.text_faint)
+                    .child(format!("v{} · GPL-3.0", cleave_core::VERSION)),
+            );
 
         div()
             .flex()
@@ -1086,24 +1253,43 @@ impl CleaveApp {
             .child(right)
     }
 
-    fn render_status_bar(&self) -> gpui::Div {
+    fn render_status_bar(&self, _cx: &mut Context<Self>) -> gpui::Div {
         let theme = self.theme;
         let color = match self.status.kind {
             StatusKind::Info => theme.text_muted,
             StatusKind::Success => theme.success,
             StatusKind::Error => theme.danger,
         };
-        let hint = if let Some(loaded) = self.files.loaded.as_ref().filter(|loaded| loaded.editable)
+        let hint = if self
+            .files
+            .loaded
+            .as_ref()
+            .is_some_and(|loaded| loaded.editable)
         {
-            format!(
-                "{} · → / ← copy a change · Ctrl+S saves · F7 walks changes",
-                loaded.language.label()
-            )
+            "→ / ← copy a change · Ctrl+S saves · F7 walks changes"
         } else if self.files.loaded.is_some() {
-            "F7 / Shift+F7 to walk changes".to_string()
+            "F7 / Shift+F7 to walk changes"
         } else {
-            "Tip: pass two paths on the command line, or use Browse".to_string()
+            "Tip: pass two paths on the command line, or use Browse"
         };
+
+        let mut right = div().flex().items_center().gap_2();
+        right = right.child(
+            div()
+                .text_size(px(10.5))
+                .text_color(theme.text_faint)
+                .child(hint),
+        );
+        if self.files.loaded.is_none() {
+            right = right.child(
+                div()
+                    .text_size(px(10.5))
+                    .font_family(FONT_CODE)
+                    .text_color(theme.text_faint)
+                    .child(format!("v{} · GPL-3.0", cleave_core::VERSION)),
+            );
+        }
+
         div()
             .flex()
             .items_center()
@@ -1126,13 +1312,24 @@ impl CleaveApp {
                             .child(self.status.text.clone()),
                     ),
             )
-            .child(
-                div()
-                    .text_size(px(10.5))
-                    .font_family(FONT_CODE)
-                    .text_color(theme.text_faint)
-                    .child(hint),
-            )
+            .child(right)
+    }
+
+    pub fn toggle_status_menu(
+        &mut self,
+        menu: StatusMenu,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.status_menu = if self.status_menu == Some(menu) {
+            None
+        } else {
+            Some(menu)
+        };
+        if self.status_menu == Some(StatusMenu::Goto) {
+            window.focus(&self.goto_line.focus);
+        }
+        cx.notify();
     }
 
     fn handle_global_key(
@@ -1143,6 +1340,111 @@ impl CleaveApp {
     ) {
         let key = event.keystroke.key.as_str();
         let secondary = event.keystroke.modifiers.control || event.keystroke.modifiers.platform;
+        let alt = event.keystroke.modifiers.alt;
+
+        if self.prefs_open || self.shortcuts_open {
+            if key == "escape" {
+                self.prefs_open = false;
+                self.shortcuts_open = false;
+                cx.notify();
+            }
+            return;
+        }
+        if key == "escape" {
+            if self.status_menu.take().is_some() {
+                cx.notify();
+            } else {
+                window.blur();
+            }
+            return;
+        }
+        if key == "f1" {
+            self.open_shortcuts(cx);
+            return;
+        }
+        if secondary && key == "," {
+            self.open_preferences(cx);
+            return;
+        }
+        if secondary && key.eq_ignore_ascii_case("o") {
+            if event.keystroke.modifiers.shift {
+                self.pick_file(Field::FileRight, cx);
+            } else {
+                self.pick_file(Field::FileLeft, cx);
+            }
+            return;
+        }
+        if secondary && key.eq_ignore_ascii_case("w") {
+            if self
+                .files
+                .loaded
+                .as_ref()
+                .is_some_and(|loaded| loaded.dirty())
+            {
+                self.status = Status::error("Save or clear the comparison before closing");
+                cx.notify();
+            } else {
+                self.clear_files(cx);
+            }
+            return;
+        }
+        if secondary && key.eq_ignore_ascii_case("q") {
+            cx.quit();
+            return;
+        }
+        if secondary && key.eq_ignore_ascii_case("g") {
+            if self.github.user.is_some() {
+                self.refresh_pulls(cx);
+            } else {
+                self.open_github(cx);
+            }
+            return;
+        }
+        if secondary && matches!(key, "1" | "2" | "3" | "4") {
+            let mode = match key {
+                "1" => Mode::Files,
+                "2" => Mode::Folders,
+                "3" => Mode::Git,
+                "4" => Mode::GitHub,
+                _ => self.mode,
+            };
+            self.activate_mode(mode, cx);
+            return;
+        }
+        if secondary && key == "tab" {
+            let current = Mode::ALL
+                .iter()
+                .position(|mode| *mode == self.mode)
+                .unwrap_or(0);
+            let next = if event.keystroke.modifiers.shift {
+                (current + Mode::ALL.len() - 1) % Mode::ALL.len()
+            } else {
+                (current + 1) % Mode::ALL.len()
+            };
+            self.activate_mode(Mode::ALL[next], cx);
+            return;
+        }
+        if alt && key == "up" {
+            self.previous_hunk();
+            cx.notify();
+            return;
+        }
+        if alt && key == "down" {
+            self.next_hunk();
+            cx.notify();
+            return;
+        }
+        if alt && key == "right" {
+            let index = self.files.current_hunk;
+            self.apply_hunk(index, CopyDirection::LeftToRight, cx);
+            return;
+        }
+        if alt && key == "left" {
+            let index = self.files.current_hunk;
+            self.apply_hunk(index, CopyDirection::RightToLeft, cx);
+            return;
+        }
+
         if secondary && key.eq_ignore_ascii_case("s") {
             self.save_diff(cx);
             return;
@@ -1184,7 +1486,13 @@ impl CleaveApp {
             return;
         }
         self.files.current_hunk = (self.files.current_hunk + 1) % loaded.diff.hunks.len();
-        let row = loaded.diff.hunks[self.files.current_hunk].row_start;
+        let hunk = &loaded.diff.hunks[self.files.current_hunk];
+        let row = hunk.row_start;
+        self.current_line = if hunk.left_len > 0 {
+            hunk.left_start + 1
+        } else {
+            hunk.right_start + 1
+        };
         self.files
             .scroll
             .scroll_to_item(row, gpui::ScrollStrategy::Top);
@@ -1199,7 +1507,13 @@ impl CleaveApp {
         }
         let count = loaded.diff.hunks.len();
         self.files.current_hunk = (self.files.current_hunk + count - 1) % count;
-        let row = loaded.diff.hunks[self.files.current_hunk].row_start;
+        let hunk = &loaded.diff.hunks[self.files.current_hunk];
+        let row = hunk.row_start;
+        self.current_line = if hunk.left_len > 0 {
+            hunk.left_start + 1
+        } else {
+            hunk.right_start + 1
+        };
         self.files
             .scroll
             .scroll_to_item(row, gpui::ScrollStrategy::Top);
@@ -1211,7 +1525,11 @@ impl CleaveApp {
         right: Option<PathBuf>,
         cx: &mut Context<Self>,
     ) {
-        match views::files::load_diff(left.as_deref(), right.as_deref()) {
+        match views::files::load_diff_with_mode(
+            left.as_deref(),
+            right.as_deref(),
+            self.settings.compare.whitespace.to_mode(),
+        ) {
             Ok(loaded) => {
                 let changed = loaded.diff.stats.changed();
                 self.files.left.set(
@@ -1296,4 +1614,39 @@ impl CleaveApp {
         let handle = self.input(field).focus.clone();
         window.focus(&handle);
     }
+}
+
+pub(crate) fn status_button<F>(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    theme: Theme,
+    active: bool,
+    on_click: F,
+) -> gpui::Stateful<Div>
+where
+    F: Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+{
+    let mut button = div()
+        .id(id)
+        .flex()
+        .items_center()
+        .h(px(22.))
+        .px_2()
+        .rounded(px(4.))
+        .text_size(px(10.5))
+        .font_family(FONT_CODE)
+        .cursor_pointer()
+        .child(label.into());
+    button = if active {
+        button
+            .bg(theme.accent_soft)
+            .text_color(theme.accent)
+            .border_1()
+            .border_color(theme.accent.opacity(0.5))
+    } else {
+        button
+            .text_color(theme.text_muted)
+            .hover(move |style| style.bg(theme.surface_hover).text_color(theme.text))
+    };
+    button.on_click(on_click)
 }

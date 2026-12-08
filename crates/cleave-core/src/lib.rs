@@ -20,7 +20,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Human readable product tagline used by the UI and the CLI.
 pub const TAGLINE: &str = "Split the difference. Keep the good parts.";
 
-pub use diff::{CopyDirection, DiffRow, DiffStats, FileDiff, Hunk, RowKind};
+pub use diff::{CopyDirection, DiffRow, DiffStats, FileDiff, Hunk, RowKind, WhitespaceMode};
 pub use filesystem::{CompareOptions, DirComparison, DirEntryDiff, DirStats, EntryStatus};
 pub use git::{GitCommit, GitError, GitRepo, GitStatusEntry};
 pub use github::{

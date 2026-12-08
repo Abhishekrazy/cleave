@@ -117,6 +117,17 @@ file lists and patches. Text fields are custom lightweight widgets (`ui.rs`)
 that handle insertion, deletion, caret movement and paste without pulling in a
 full editor.
 
+Display preferences (font size, line numbers, whitespace, syntax, tab width)
+are read while rendering the virtualized rows; row height follows the configured
+font size so diffs stay aligned. Preferences are stored as JSON in the user
+profile through `settings.rs` and saved on every change.
+
+Preferences and the shortcut reference are overlays inside the root view rather
+than separate windows, which keeps the GPU surface count at one and makes them
+work with the same keyboard focus model. The per-file control strip uses small
+absolute popovers for Display, Encoding, Syntax and Go-to-line. Forced encoding
+reloads decode the original bytes again; Latin-1 is included for legacy files.
+
 Files opened from Git are marked as a **Git snapshot**: the path fields are
 cleared because the two sides are revision blobs, not working-tree files.
 

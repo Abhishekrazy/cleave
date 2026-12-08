@@ -98,6 +98,15 @@ pub fn copy_hunk(
     (left, right)
 }
 
+/// Which whitespace differences should be ignored while matching lines.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WhitespaceMode {
+    #[default]
+    Exact,
+    IgnoreTrailing,
+    IgnoreAll,
+}
+
 /// Result of diffing two blocks of text.
 #[derive(Clone, Debug, Default)]
 pub struct FileDiff {
@@ -115,10 +124,23 @@ pub type WordSpans = (Vec<Range<usize>>, Vec<Range<usize>>);
 impl FileDiff {
     /// Compute a diff between two strings, splitting them into display lines.
     pub fn new(left: &str, right: &str) -> Self {
+        Self::new_with_whitespace(left, right, WhitespaceMode::Exact)
+    }
+
+    /// Compute a diff where whitespace-only differences can be ignored.
+    pub fn new_with_whitespace(left: &str, right: &str, mode: WhitespaceMode) -> Self {
         let (left_lines, left_ends_with_newline) = split_lines(left);
         let (right_lines, right_ends_with_newline) = split_lines(right);
-        let left_refs: Vec<&str> = left_lines.iter().map(String::as_str).collect();
-        let right_refs: Vec<&str> = right_lines.iter().map(String::as_str).collect();
+        let left_keys: Vec<String> = left_lines
+            .iter()
+            .map(|line| normalize_line(line, mode))
+            .collect();
+        let right_keys: Vec<String> = right_lines
+            .iter()
+            .map(|line| normalize_line(line, mode))
+            .collect();
+        let left_refs: Vec<&str> = left_keys.iter().map(String::as_str).collect();
+        let right_refs: Vec<&str> = right_keys.iter().map(String::as_str).collect();
         let rows = diff_rows(&left_refs, &right_refs);
         let stats = stats_for(&rows);
         let hunks = hunks_for(&rows);
@@ -165,6 +187,14 @@ pub fn split_lines(text: &str) -> (Vec<String>, bool) {
         lines.pop();
     }
     (lines, ends_with_newline)
+}
+
+fn normalize_line(line: &str, mode: WhitespaceMode) -> String {
+    match mode {
+        WhitespaceMode::Exact => line.to_string(),
+        WhitespaceMode::IgnoreTrailing => line.trim_end().to_string(),
+        WhitespaceMode::IgnoreAll => line.chars().filter(|ch| !ch.is_whitespace()).collect(),
+    }
 }
 
 fn stats_for(rows: &[DiffRow]) -> DiffStats {
@@ -695,6 +725,23 @@ mod tests {
         assert_eq!(diff.right_lines.len(), 2000);
         assert!(diff.stats.modified > 10);
         assert!(!diff.hunks.is_empty());
+    }
+
+    #[test]
+    fn ignores_trailing_and_all_whitespace_when_requested() {
+        let trailing = FileDiff::new_with_whitespace(
+            "let a = 1;   \nkeep \n",
+            "let a = 1;\nkeep\n",
+            WhitespaceMode::IgnoreTrailing,
+        );
+        assert!(trailing.is_identical());
+
+        let all =
+            FileDiff::new_with_whitespace("let a = 1;\n", "let a=1;\n", WhitespaceMode::IgnoreAll);
+        assert!(all.is_identical());
+
+        let exact = FileDiff::new("let a = 1;\n", "let a=1;\n");
+        assert_eq!(exact.stats.modified, 1);
     }
 
     #[test]

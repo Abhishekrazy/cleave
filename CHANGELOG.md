@@ -4,6 +4,23 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-08
+
+### Added
+
+- A tabbed Preferences dialog (Editor, Folder Comparisons, File Filters,
+  Text Filters) with immediate, persisted settings in the user profile.
+- Keyboard shortcuts for modes, files, changes and saving, plus an `F1`
+  shortcut reference grouped by task.
+- A per-file control strip: Display toggles, forced encoding reload
+  (UTF-8/BOM/UTF-16/Latin-1), syntax override and go-to-line.
+- Configurable folder filters with wildcard patterns, shallow size/timestamp
+  comparison, symbolic-link skipping and optional size/modified columns.
+- Whitespace-insensitive comparison modes (exact, ignore trailing, ignore all)
+  without rewriting the files.
+- Line numbers, whitespace rendering, syntax highlighting and font size are now
+  live display preferences.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
@@ -41,5 +58,6 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.3.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.1.0

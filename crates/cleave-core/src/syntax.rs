@@ -31,6 +31,27 @@ pub enum Language {
 }
 
 impl Language {
+    pub const ALL: [Language; 18] = [
+        Language::Rust,
+        Language::Python,
+        Language::JavaScript,
+        Language::TypeScript,
+        Language::Go,
+        Language::C,
+        Language::Cpp,
+        Language::Java,
+        Language::CSharp,
+        Language::Json,
+        Language::Toml,
+        Language::Yaml,
+        Language::Shell,
+        Language::Markdown,
+        Language::Html,
+        Language::Css,
+        Language::Sql,
+        Language::Unknown,
+    ];
+
     pub fn from_path(path: &Path) -> Self {
         let ext = path
             .extension()
@@ -77,8 +98,14 @@ impl Language {
             Language::Html => "HTML",
             Language::Css => "CSS",
             Language::Sql => "SQL",
-            Language::Unknown => "Text",
+            Language::Unknown => "Plain Text",
         }
+    }
+
+    pub fn from_label(label: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|language| language.label() == label)
     }
 
     fn keywords(&self) -> &'static [&'static str] {
@@ -943,10 +970,15 @@ fn find_string_end(text: &str, quote: char) -> usize {
 
 /// Highlight a whole file once; the returned spans line up with `lines`.
 pub fn highlight_lines(path: &Path, lines: &[String]) -> Vec<Vec<TokenSpan>> {
-    let mut highlighter = Highlighter::for_path(path);
-    if highlighter.language() == Language::Unknown {
+    highlight_lines_for(Language::from_path(path), lines)
+}
+
+/// Highlight using an explicitly selected language.
+pub fn highlight_lines_for(language: Language, lines: &[String]) -> Vec<Vec<TokenSpan>> {
+    if language == Language::Unknown {
         return Vec::new();
     }
+    let mut highlighter = Highlighter::new(language);
     lines
         .iter()
         .map(|line| highlighter.highlight(line))
