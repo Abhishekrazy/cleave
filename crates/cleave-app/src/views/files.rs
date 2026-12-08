@@ -6,8 +6,8 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use gpui::{
-    Div, MouseButton, SharedString, UniformListScrollHandle, Window, div, prelude::*, px,
-    uniform_list,
+    Div, MouseButton, SharedString, StyledText, TextRun, UniformListScrollHandle, Window, div,
+    prelude::*, px, uniform_list,
 };
 
 use cleave_core::diff::{CopyDirection, FileDiff, RowKind, WhitespaceMode};
@@ -27,6 +27,7 @@ struct DisplayPrefs {
     show_line_numbers: bool,
     show_whitespace: bool,
     syntax_highlighting: bool,
+    wrap_lines: bool,
     tab_width: usize,
 }
 
@@ -38,9 +39,33 @@ impl DisplayPrefs {
             show_line_numbers: settings.show_line_numbers,
             show_whitespace: settings.show_whitespace,
             syntax_highlighting: settings.syntax_highlighting,
+            wrap_lines: settings.wrap_lines,
             tab_width: settings.tab_width(),
         }
     }
+}
+
+fn pane_code_width(display: &DisplayPrefs, viewport: f32) -> f32 {
+    let pane = ((viewport - 24.0) / 2.0).max(80.0);
+    let gutter = if display.show_line_numbers {
+        48.0
+    } else {
+        10.0
+    };
+    (pane - gutter - 18.0 - 8.0).max(20.0)
+}
+
+fn max_h_offset(loaded: &LoadedDiff, display: &DisplayPrefs, viewport: f32) -> f32 {
+    let max_chars = loaded
+        .diff
+        .left_lines
+        .iter()
+        .chain(loaded.diff.right_lines.iter())
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0);
+    let content = max_chars as f32 * display.font_size * 0.62 + 8.0;
+    (content - pane_code_width(display, viewport)).max(0.0)
 }
 
 pub struct LoadedDiff {
@@ -57,7 +82,6 @@ pub struct LoadedDiff {
     pub binary: Option<(u64, u64)>,
     pub left_missing: bool,
     pub right_missing: bool,
-    pub content_width: f32,
     /// Both sides are real files that can be written.
     pub editable: bool,
     pub left_dirty: bool,
@@ -312,7 +336,6 @@ pub fn load_diff_with_mode(
             binary: Some(sizes),
             left_missing: left.is_some_and(|path| !path.exists()),
             right_missing: right.is_some_and(|path| !path.exists()),
-            content_width: 900.,
             editable: false,
             left_dirty: false,
             right_dirty: false,
@@ -385,14 +408,6 @@ pub fn load_texts_with_mode(
     } else {
         highlight_lines(path_hint, &diff.right_lines)
     };
-    let max_cols = diff
-        .left_lines
-        .iter()
-        .chain(diff.right_lines.iter())
-        .map(|line| line.chars().count())
-        .max()
-        .unwrap_or(0);
-    let content_width = ((max_cols as f32) * 7.3 + 276.0).clamp(940.0, 4300.0);
     Ok(LoadedDiff {
         left_label: left_label.to_string(),
         right_label: right_label.to_string(),
@@ -407,7 +422,6 @@ pub fn load_texts_with_mode(
         binary: None,
         left_missing: false,
         right_missing: false,
-        content_width,
         editable: false,
         left_dirty: false,
         right_dirty: false,
@@ -459,11 +473,110 @@ impl CleaveApp {
         } else if let Some(loaded) = &self.files.loaded {
             root = root
                 .child(self.diff_view(loaded, window, cx))
+                .child(self.horizontal_scroll(loaded, window, cx))
                 .child(self.render_file_controls(cx));
         } else {
             root = root.child(self.files_empty_state(window, cx));
         }
         root
+    }
+
+    fn horizontal_scroll(
+        &self,
+        loaded: &LoadedDiff,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let theme = self.theme;
+        let display = DisplayPrefs::from(&self.settings.editor);
+        if display.wrap_lines {
+            return div();
+        }
+        let viewport = (f32::from(window.viewport_size().width) - 16.0).max(200.0);
+        let max_offset = max_h_offset(loaded, &display, viewport);
+        if max_offset <= 0.5 {
+            return div();
+        }
+        let offset = self.files.h_offset.clamp(0.0, max_offset);
+        let track_width = (viewport - 96.0).max(120.0);
+        let code_width = pane_code_width(&display, viewport);
+        let thumb_width =
+            (code_width / (code_width + max_offset) * track_width).clamp(30.0, track_width);
+        let thumb_left = (offset / max_offset) * (track_width - thumb_width);
+        let page = (code_width * 0.8).max(80.0);
+
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .h(px(16.))
+            .px_2()
+            .border_t_1()
+            .border_color(theme.border.opacity(0.5))
+            .bg(theme.surface)
+            .child(
+                button(
+                    "h-scroll-left",
+                    "‹",
+                    ButtonKind::Ghost,
+                    theme,
+                    cx.listener(move |this, _, _, cx| {
+                        this.files.h_offset = (this.files.h_offset - page).max(0.0);
+                        cx.notify();
+                    }),
+                )
+                .w(px(20.))
+                .h(px(16.))
+                .px_0(),
+            )
+            .child(
+                div()
+                    .id("h-scroll-track")
+                    .relative()
+                    .flex_1()
+                    .h(px(8.))
+                    .rounded(px(4.))
+                    .bg(theme.surface_raised)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                            let center = f32::from(window.viewport_size().width) / 2.0;
+                            let direction = if f32::from(event.position.x) >= center {
+                                1.0
+                            } else {
+                                -1.0
+                            };
+                            this.files.h_offset =
+                                (this.files.h_offset + direction * page).clamp(0.0, max_offset);
+                            cx.notify();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .top(px(0.))
+                            .left(px(thumb_left))
+                            .w(px(thumb_width))
+                            .h(px(8.))
+                            .rounded(px(4.))
+                            .bg(theme.accent.opacity(0.8)),
+                    ),
+            )
+            .child(
+                button(
+                    "h-scroll-right",
+                    "›",
+                    ButtonKind::Ghost,
+                    theme,
+                    cx.listener(move |this, _, _, cx| {
+                        this.files.h_offset = (this.files.h_offset + page).clamp(0.0, max_offset);
+                        cx.notify();
+                    }),
+                )
+                .w(px(20.))
+                .h(px(16.))
+                .px_0(),
+            )
     }
 
     fn render_file_controls(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
@@ -476,6 +589,17 @@ impl CleaveApp {
             .as_ref()
             .map(|info| info.encoding.label())
             .unwrap_or("UTF-8");
+        let lines = loaded
+            .diff
+            .left_lines
+            .len()
+            .max(loaded.diff.right_lines.len());
+        let wrap_paused = self.settings.editor.wrap_lines && loaded.diff.rows.len() > 4000;
+        let summary = if wrap_paused {
+            format!("{} · {lines} lines · wrap paused", loaded.language.label())
+        } else {
+            format!("{} · {lines} lines", loaded.language.label())
+        };
         div()
             .id("file-controls")
             .flex()
@@ -492,15 +616,7 @@ impl CleaveApp {
                     .text_size(px(10.5))
                     .font_family(FONT_CODE)
                     .text_color(theme.text_faint)
-                    .child(format!(
-                        "{} · {} lines",
-                        loaded.language.label(),
-                        loaded
-                            .diff
-                            .left_lines
-                            .len()
-                            .max(loaded.diff.right_lines.len())
-                    )),
+                    .child(summary),
             )
             .child(crate::app::status_button(
                 "file-display",
@@ -1106,8 +1222,26 @@ impl CleaveApp {
                 .child("Both files are empty");
         }
         let row_count = loaded.diff.rows.len();
+        let display = DisplayPrefs::from(&self.settings.editor);
+        if display.wrap_lines && row_count <= 4000 {
+            let weak = cx.entity().downgrade();
+            let mut container = div()
+                .id("diff-wrap")
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h(px(0.))
+                .overflow_y_scroll()
+                .track_scroll(&self.files.wrap_scroll)
+                .bg(theme.background);
+            for index in 0..row_count {
+                container =
+                    container.child(render_wrapped_row(loaded, index, theme, &weak, display));
+            }
+            return container;
+        }
         let viewport = f32::from(window.viewport_size().width);
-        let width = loaded.content_width.max(viewport - 16.0).max(900.0);
+        let width = (viewport - 16.0).max(600.0);
         let scroll: UniformListScrollHandle = self.files.scroll.clone();
         let weak = cx.entity().downgrade();
         let row_weak = weak.clone();
@@ -1127,8 +1261,13 @@ impl CleaveApp {
                         };
                         let theme = this.theme;
                         let display = DisplayPrefs::from(&this.settings.editor);
+                        let viewport = f32::from(_window.viewport_size().width);
+                        let max_offset = max_h_offset(loaded, &display, viewport);
+                        let h_offset = this.files.h_offset.clamp(0.0, max_offset);
                         range
-                            .map(|index| render_diff_row(loaded, index, theme, &row_weak, display))
+                            .map(|index| {
+                                render_diff_row(loaded, index, theme, &row_weak, display, h_offset)
+                            })
                             .collect()
                     }),
                 )
@@ -1786,7 +1925,7 @@ fn merge_line(number: usize, line: &str, theme: Theme, bg: Option<gpui::Hsla>) -
     row
 }
 
-fn render_diff_row(
+fn render_wrapped_row(
     loaded: &LoadedDiff,
     index: usize,
     theme: Theme,
@@ -1809,8 +1948,259 @@ fn render_diff_row(
     };
     let left_line = row.left.and_then(|i| loaded.diff.left_lines.get(i));
     let right_line = row.right.and_then(|i| loaded.diff.right_lines.get(i));
-    let left_spans = row.left.and_then(|i| loaded.left_spans.get(i));
-    let right_spans = row.right.and_then(|i| loaded.right_spans.get(i));
+    let left_spans = row
+        .left
+        .and_then(|i| loaded.left_spans.get(i))
+        .map(|spans| spans.as_slice())
+        .unwrap_or(&[]);
+    let right_spans = row
+        .right
+        .and_then(|i| loaded.right_spans.get(i))
+        .map(|spans| spans.as_slice())
+        .unwrap_or(&[]);
+    let marker_left = match row.kind {
+        RowKind::Equal => " ",
+        RowKind::Delete | RowKind::Replace => "−",
+        RowKind::Insert => " ",
+    };
+    let marker_right = match row.kind {
+        RowKind::Equal => " ",
+        RowKind::Insert | RowKind::Replace => "+",
+        RowKind::Delete => " ",
+    };
+    let hunk = loaded
+        .diff
+        .hunks
+        .iter()
+        .find(|hunk| index >= hunk.row_start && index < hunk.row_end);
+    let gutter_bg = match row.kind {
+        RowKind::Equal => theme.background,
+        RowKind::Delete => theme.delete_bg,
+        RowKind::Insert => theme.add_bg,
+        RowKind::Replace => theme.modify_bg,
+    };
+    let mut gutter = div()
+        .w(px(46.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap_1()
+        .bg(gutter_bg);
+    if let Some(hunk) = hunk
+        && loaded.editable
+        && index == hunk.row_start
+    {
+        let hunk_index = loaded
+            .diff
+            .hunks
+            .iter()
+            .position(|candidate| candidate.row_start == hunk.row_start)
+            .unwrap_or(0);
+        if hunk.left_len > 0 {
+            gutter = gutter.child(hunk_arrow(
+                hunk_index,
+                CopyDirection::LeftToRight,
+                "→",
+                theme,
+                weak.clone(),
+            ));
+        }
+        if hunk.right_len > 0 {
+            gutter = gutter.child(hunk_arrow(
+                hunk_index,
+                CopyDirection::RightToLeft,
+                "←",
+                theme,
+                weak.clone(),
+            ));
+        }
+    }
+
+    div()
+        .flex()
+        .w_full()
+        .border_b_1()
+        .border_color(theme.border.opacity(0.18))
+        .child(wrapped_side(
+            row.left,
+            left_line,
+            left_spans,
+            &left_word,
+            left_bg,
+            theme,
+            marker_left,
+            row.kind == RowKind::Delete,
+            display,
+        ))
+        .child(gutter)
+        .child(wrapped_side(
+            row.right,
+            right_line,
+            right_spans,
+            &right_word,
+            right_bg,
+            theme,
+            marker_right,
+            false,
+            display,
+        ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn wrapped_side(
+    line_index: Option<usize>,
+    line: Option<&String>,
+    spans: &[TokenSpan],
+    changed: &[Range<usize>],
+    bg: gpui::Hsla,
+    theme: Theme,
+    marker: &str,
+    is_delete: bool,
+    display: DisplayPrefs,
+) -> Div {
+    let mut side = div()
+        .flex()
+        .items_start()
+        .flex_1()
+        .min_w(px(0.))
+        .bg(bg)
+        .child(
+            div()
+                .w(px(if display.show_line_numbers { 48. } else { 10. }))
+                .flex_shrink_0()
+                .pr_2()
+                .pt(px(3.))
+                .flex()
+                .justify_end()
+                .text_size(px((display.font_size - 1.0).max(8.0)))
+                .font_family(FONT_CODE)
+                .text_color(theme.gutter)
+                .child(match line_index {
+                    Some(index) if display.show_line_numbers => (index + 1).to_string(),
+                    _ => String::new(),
+                }),
+        )
+        .child(
+            div()
+                .w(px(18.))
+                .flex_shrink_0()
+                .pt(px(2.))
+                .flex()
+                .justify_center()
+                .text_size(px((display.font_size - 0.5).max(9.0)))
+                .font_family(FONT_CODE)
+                .text_color(if is_delete {
+                    theme.danger
+                } else {
+                    theme.success
+                })
+                .child(marker.to_string()),
+        );
+    if let Some(line) = line {
+        side = side.child(wrapped_code_line(
+            line,
+            spans,
+            changed,
+            theme,
+            display,
+            if is_delete {
+                theme.delete_word
+            } else {
+                theme.add_word
+            },
+        ));
+    } else if line_index.is_none() {
+        side = side.child(
+            div()
+                .flex_1()
+                .min_h(px(display.row_height))
+                .bg(theme.surface.opacity(0.15)),
+        );
+    }
+    side
+}
+
+fn wrapped_code_line(
+    line: &str,
+    spans: &[TokenSpan],
+    changed: &[Range<usize>],
+    theme: Theme,
+    display: DisplayPrefs,
+    changed_bg: gpui::Hsla,
+) -> Div {
+    let spans = if display.syntax_highlighting {
+        spans
+    } else {
+        &[]
+    };
+    let segments = styled_segments(line, spans, changed, theme);
+    if line.is_empty() {
+        return div().flex_1().min_w(px(0.)).child(" ");
+    }
+    let runs: Vec<TextRun> = segments
+        .into_iter()
+        .filter(|segment| !segment.text.is_empty())
+        .map(|segment| TextRun {
+            len: segment.text.len(),
+            font: gpui::font(FONT_CODE),
+            color: segment.color,
+            background_color: segment.changed.then_some(changed_bg),
+            underline: None,
+            strikethrough: None,
+        })
+        .collect();
+    let text = if display.show_whitespace {
+        line.replace(' ', ".")
+    } else {
+        line.to_string()
+    };
+    div()
+        .flex_1()
+        .min_w(px(0.))
+        .pr_2()
+        .pt(px(2.))
+        .whitespace_normal()
+        .text_color(theme.text)
+        .text_size(px(display.font_size))
+        .font_family(FONT_CODE)
+        .child(StyledText::new(text).with_runs(runs))
+}
+
+fn render_diff_row(
+    loaded: &LoadedDiff,
+    index: usize,
+    theme: Theme,
+    weak: &gpui::WeakEntity<CleaveApp>,
+    display: DisplayPrefs,
+    h_offset: f32,
+) -> Div {
+    let Some(row) = loaded.diff.rows.get(index) else {
+        return div();
+    };
+    let (left_bg, right_bg) = match row.kind {
+        RowKind::Equal => (theme.background, theme.background),
+        RowKind::Replace => (theme.delete_bg, theme.add_bg),
+        RowKind::Delete => (theme.delete_bg, theme.surface_raised.opacity(0.35)),
+        RowKind::Insert => (theme.surface_raised.opacity(0.35), theme.add_bg),
+    };
+    let (left_word, right_word) = if row.kind == RowKind::Replace {
+        loaded.diff.word_highlights(index).unwrap_or_default()
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    let left_line = row.left.and_then(|i| loaded.diff.left_lines.get(i));
+    let right_line = row.right.and_then(|i| loaded.diff.right_lines.get(i));
+    let left_spans = row
+        .left
+        .and_then(|i| loaded.left_spans.get(i))
+        .map(|spans| spans.as_slice())
+        .unwrap_or(&[]);
+    let right_spans = row
+        .right
+        .and_then(|i| loaded.right_spans.get(i))
+        .map(|spans| spans.as_slice())
+        .unwrap_or(&[]);
     let marker_left = match row.kind {
         RowKind::Equal => " ",
         RowKind::Delete | RowKind::Replace => "−",
@@ -1891,6 +2281,7 @@ fn render_diff_row(
             row.kind == RowKind::Delete,
             true,
             display,
+            h_offset,
         ))
         .child(gutter)
         .child(diff_side(
@@ -1904,6 +2295,7 @@ fn render_diff_row(
             false,
             false,
             display,
+            h_offset,
         ))
 }
 
@@ -1951,7 +2343,7 @@ fn hunk_arrow(
 fn diff_side(
     line_index: Option<usize>,
     line: Option<&String>,
-    spans: Option<&Vec<TokenSpan>>,
+    spans: &[TokenSpan],
     changed: &[Range<usize>],
     bg: gpui::Hsla,
     theme: Theme,
@@ -1959,6 +2351,7 @@ fn diff_side(
     is_delete: bool,
     is_left: bool,
     display: DisplayPrefs,
+    h_offset: f32,
 ) -> Div {
     let mut side = div()
         .flex()
@@ -1997,7 +2390,7 @@ fn diff_side(
                 })
                 .child(marker.to_string()),
         );
-    if let (Some(line), Some(spans)) = (line, spans) {
+    if let Some(line) = line {
         side = side.child(code_line(
             line,
             spans,
@@ -2009,6 +2402,7 @@ fn diff_side(
                 theme.add_word
             },
             display,
+            h_offset,
         ));
     } else if line_index.is_none() {
         side = side.child(div().flex_1().h_full().bg(theme.surface.opacity(0.15)));
@@ -2023,6 +2417,7 @@ fn code_line(
     theme: Theme,
     changed_bg: gpui::Hsla,
     display: DisplayPrefs,
+    h_offset: f32,
 ) -> Div {
     let spans = if display.syntax_highlighting {
         spans
@@ -2030,7 +2425,7 @@ fn code_line(
         &[]
     };
     let segments = styled_segments(line, spans, changed, theme);
-    let mut row = div()
+    let row = div()
         .flex()
         .items_center()
         .flex_1()
@@ -2041,6 +2436,11 @@ fn code_line(
     if segments.is_empty() {
         return row.child(" ");
     }
+    let mut content = div()
+        .flex()
+        .items_center()
+        .flex_shrink_0()
+        .ml(px(-h_offset));
     for segment in segments {
         let mut text = segment.text.replace('\t', &" ".repeat(display.tab_width));
         if display.show_whitespace {
@@ -2058,9 +2458,9 @@ fn code_line(
         if segment.changed {
             child = child.bg(changed_bg);
         }
-        row = row.child(child.child(text));
+        content = content.child(child.child(text));
     }
-    row
+    row.child(content)
 }
 
 struct StyledSegment {

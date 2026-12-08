@@ -133,6 +133,8 @@ pub struct FilesState {
     pub current_hunk: usize,
     pub current_conflict: usize,
     pub scroll: gpui::UniformListScrollHandle,
+    pub wrap_scroll: gpui::ScrollHandle,
+    pub h_offset: f32,
     pub path_mode: bool,
 }
 
@@ -221,6 +223,8 @@ impl CleaveApp {
                 current_hunk: 0,
                 current_conflict: 0,
                 scroll: gpui::UniformListScrollHandle::new(),
+                wrap_scroll: gpui::ScrollHandle::new(),
+                h_offset: 0.0,
                 path_mode: false,
             },
             folders: FoldersState {
@@ -548,6 +552,8 @@ impl CleaveApp {
                 self.files.loaded = Some(loaded);
                 self.files.merged = None;
                 self.files.current_hunk = 0;
+                self.files.h_offset = 0.0;
+                self.files.wrap_scroll.scroll_to_item(0);
                 self.status = Status::info(if changed == 0 {
                     "Files are identical".to_string()
                 } else {
@@ -834,6 +840,8 @@ impl CleaveApp {
                 self.files.loaded = Some(loaded);
                 self.files.merged = None;
                 self.files.error = None;
+                self.files.h_offset = 0.0;
+                self.files.wrap_scroll.scroll_to_item(0);
                 self.files.left.clear();
                 self.files.right.clear();
                 self.files.path_mode = true;
@@ -883,6 +891,8 @@ impl CleaveApp {
                 self.files.merged = None;
                 self.files.error = None;
                 self.files.current_hunk = 0;
+                self.files.h_offset = 0.0;
+                self.files.wrap_scroll.scroll_to_item(0);
                 self.files.left.clear();
                 self.files.right.clear();
                 self.files.path_mode = true;
@@ -1493,9 +1503,13 @@ impl CleaveApp {
         } else {
             hunk.right_start + 1
         };
-        self.files
-            .scroll
-            .scroll_to_item(row, gpui::ScrollStrategy::Top);
+        if self.settings.editor.wrap_lines {
+            self.files.wrap_scroll.scroll_to_item(row);
+        } else {
+            self.files
+                .scroll
+                .scroll_to_item(row, gpui::ScrollStrategy::Top);
+        }
     }
 
     pub fn previous_hunk(&mut self) {
@@ -1514,9 +1528,13 @@ impl CleaveApp {
         } else {
             hunk.right_start + 1
         };
-        self.files
-            .scroll
-            .scroll_to_item(row, gpui::ScrollStrategy::Top);
+        if self.settings.editor.wrap_lines {
+            self.files.wrap_scroll.scroll_to_item(row);
+        } else {
+            self.files
+                .scroll
+                .scroll_to_item(row, gpui::ScrollStrategy::Top);
+        }
     }
 
     pub fn open_paths_diff(
@@ -1545,6 +1563,8 @@ impl CleaveApp {
                 self.files.merged = None;
                 self.files.error = None;
                 self.files.merge = false;
+                self.files.h_offset = 0.0;
+                self.files.wrap_scroll.scroll_to_item(0);
                 self.files.current_hunk = 0;
                 self.mode = Mode::Files;
                 self.status = Status::info(if changed == 0 {

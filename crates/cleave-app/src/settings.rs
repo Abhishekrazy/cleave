@@ -52,6 +52,7 @@ pub struct EditorSettings {
     pub show_line_numbers: bool,
     pub show_whitespace: bool,
     pub syntax_highlighting: bool,
+    pub wrap_lines: bool,
 }
 
 impl Default for EditorSettings {
@@ -62,6 +63,7 @@ impl Default for EditorSettings {
             show_line_numbers: true,
             show_whitespace: false,
             syntax_highlighting: true,
+            wrap_lines: false,
         }
     }
 }

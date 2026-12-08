@@ -4,6 +4,16 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-08
+
+### Added
+
+- Optional line wrapping that grows rows to fit, preserving syntax colours,
+  word highlights, line numbers and copy arrows.
+- A horizontal scroll bar for unwrapped wide lines, with page arrows and a
+  position thumb; gutters stay fixed while code scrolls.
+- Plain-text diffs now render even when no syntax spans exist.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
@@ -58,6 +68,7 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.3.1]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.1.0

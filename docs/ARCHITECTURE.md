@@ -119,8 +119,16 @@ full editor.
 
 Display preferences (font size, line numbers, whitespace, syntax, tab width)
 are read while rendering the virtualized rows; row height follows the configured
-font size so diffs stay aligned. Preferences are stored as JSON in the user
-profile through `settings.rs` and saved on every change.
+font size so diffs stay aligned. Wrapping switches from the uniform virtual list
+to a variable-height column of rows, so each row is only as tall as its longest
+wrapped side; syntax colours become `TextRun`s on a `StyledText` element. For
+unwrapped wide lines a shared horizontal offset is applied to the code text only,
+which keeps line numbers and copy arrows pinned; a custom scroll bar, page arrows
+and track clicks update that offset. Wrapping pauses above 4,000 rows to protect
+very large files.
+
+Preferences are stored as JSON in the user profile through `settings.rs` and
+saved on every change.
 
 Preferences and the shortcut reference are overlays inside the root view rather
 than separate windows, which keeps the GPU surface count at one and makes them

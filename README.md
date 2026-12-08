@@ -106,7 +106,7 @@ Ready-made inputs for every mode live in [samples](samples/README.md).
 
 `Ctrl+,` or the **Prefs** button opens a tabbed preferences dialog. Changes are written to `%APPDATA%\Cleave\settings.json` (or `~/.config/cleave/settings.json`) immediately.
 
-- **Editor** — font size, tab width, line numbers, whitespace rendering, syntax highlighting.
+- **Editor** — font size, tab width, line numbers, whitespace rendering, syntax highlighting and line wrapping.
 - **Folder Comparisons** — shallow size/timestamp comparison, ignore symbolic links, size and modification-time columns.
 - **File Filters** — wildcard patterns (`*`, `?`) that are skipped during folder scans, with per-rule enable/disable and add/remove.
 - **Text Filters** — exact, trailing-whitespace, or all-whitespace comparison. These affect matching only; saved files keep their original whitespace.
@@ -117,10 +117,14 @@ Ready-made inputs for every mode live in [samples](samples/README.md).
 
 A slim strip above the status bar controls how the open comparison is displayed:
 
-- **Display** — line numbers, whitespace, syntax highlighting.
+- **Display** — line numbers, whitespace, wrapping and syntax highlighting.
 - **Encoding** — re-open both sides as UTF-8, UTF-8 BOM, UTF-16 LE/BE or Latin-1. Saving preserves the selected encoding.
 - **Syntax** — override the detected language for highlighting.
 - **Ln** — jump to a line number.
+
+With wrapping off, a horizontal scroll bar appears whenever a line is wider than its pane; the arrows page left and right, and clicking the track moves by a page. Line numbers and change arrows stay pinned while the code scrolls. Wrapping makes rows as tall as they need to be so syntax colours, word highlights and the change arrows keep working.
+
+![Wrapped lines](docs/screenshots/wrap.png)
 
 ## Keyboard reference
 
@@ -197,7 +201,7 @@ Cleave is a focused 0.1 release. Known limits:
 
 - Diffs start read-only for Git snapshots and GitHub patches; file-to-file comparisons become editable once both sides exist on disk.
 - Edits are single-level (copy a block one way); there is no undo history yet.
-- Very long lines are clipped in the side-by-side view rather than soft-wrapped.
+- Wrapping is paused for diffs larger than 4,000 rows so very large files stay responsive; the status strip says so.
 - Text filtering covers whitespace; custom regular-expression filters are not part of this release.
 - Version-control ordering preferences (compare/merge pane order) are not implemented because Git and GitHub access is read-only.
 - Git and GitHub integration are read-only (no staging, committing or reviewing).

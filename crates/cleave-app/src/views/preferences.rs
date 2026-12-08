@@ -231,6 +231,17 @@ impl CleaveApp {
                 }),
             ),
             toggle_row(
+                "pref-wrap",
+                "Wrap long lines",
+                settings.wrap_lines,
+                theme,
+                cx.listener(|this, _, _, cx| {
+                    this.settings.editor.wrap_lines = !this.settings.editor.wrap_lines;
+                    this.save_settings();
+                    cx.notify();
+                }),
+            ),
+            toggle_row(
                 "pref-syntax",
                 "Syntax highlighting",
                 settings.syntax_highlighting,
@@ -940,6 +951,17 @@ impl CleaveApp {
                         cx.listener(|this, _, _, cx| {
                             this.settings.editor.show_whitespace =
                                 !this.settings.editor.show_whitespace;
+                            this.save_settings();
+                            cx.notify();
+                        }),
+                    ))
+                    .child(status_toggle(
+                        "status-wrap",
+                        "Wrap long lines",
+                        self.settings.editor.wrap_lines,
+                        theme,
+                        cx.listener(|this, _, _, cx| {
+                            this.settings.editor.wrap_lines = !this.settings.editor.wrap_lines;
                             this.save_settings();
                             cx.notify();
                         }),
