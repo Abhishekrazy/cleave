@@ -4,6 +4,19 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] - 2026-12-08
+
+### Added
+
+- A compact application menu behind the header **☰** button, replacing the
+  separate preferences/help/version controls.
+- Menu actions for Save As, Save All, Revert Files, Open Externally, Refresh
+  Comparison, Find, view toggles, change navigation, Preferences, Keyboard
+  Shortcuts, Help and About.
+- A find bar with live match count and previous/next navigation (`Ctrl+F`).
+- Stronger hover highlighting on mode tabs and menu rows, with the active tab
+  kept on the accent colour.
+
 ## [0.3.2] - 2026-12-08
 
 ### Changed
@@ -78,6 +91,7 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.3.3]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.3
 [0.3.2]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.0

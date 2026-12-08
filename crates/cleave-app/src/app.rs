@@ -51,6 +51,7 @@ pub enum Field {
     GithubFilter,
     NewFilter,
     GotoLine,
+    Find,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,6 +207,12 @@ pub struct CleaveApp {
     pub new_filter: InputState,
     pub goto_line: InputState,
     pub current_line: usize,
+    pub app_menu_open: bool,
+    pub about_open: bool,
+    pub find_open: bool,
+    pub find_query: InputState,
+    pub find_matches: Vec<usize>,
+    pub find_index: usize,
 }
 
 impl CleaveApp {
@@ -266,6 +273,12 @@ impl CleaveApp {
             new_filter: InputState::new(cx.focus_handle(), "*.tmp"),
             goto_line: InputState::new(cx.focus_handle(), "Line number"),
             current_line: 1,
+            app_menu_open: false,
+            about_open: false,
+            find_open: false,
+            find_query: InputState::new(cx.focus_handle(), "Find in diff"),
+            find_matches: Vec::new(),
+            find_index: 0,
         };
         app.detect_initial_repo(cx);
         app.apply_cli(cx);
@@ -456,6 +469,7 @@ impl CleaveApp {
             Field::GithubFilter => &self.github.filter,
             Field::NewFilter => &self.new_filter,
             Field::GotoLine => &self.goto_line,
+            Field::Find => &self.find_query,
         }
     }
 
@@ -471,6 +485,7 @@ impl CleaveApp {
             Field::GithubFilter => &mut self.github.filter,
             Field::NewFilter => &mut self.new_filter,
             Field::GotoLine => &mut self.goto_line,
+            Field::Find => &mut self.find_query,
         }
     }
 
@@ -481,12 +496,23 @@ impl CleaveApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if field == Field::Find && event.keystroke.key == "escape" {
+            self.find_open = false;
+            cx.notify();
+            cx.stop_propagation();
+            return;
+        }
         let outcome = {
             let input = self.input_mut(field);
             input.handle_key(event, cx)
         };
         match outcome {
-            InputOutcome::Changed => cx.notify(),
+            InputOutcome::Changed => {
+                if field == Field::Find {
+                    self.refresh_find();
+                }
+                cx.notify();
+            }
             InputOutcome::Submit => match field {
                 Field::FileBase => {
                     self.merge_files();
@@ -504,6 +530,7 @@ impl CleaveApp {
                 Field::GithubFilter => cx.notify(),
                 Field::NewFilter => self.add_filter(cx),
                 Field::GotoLine => self.go_to_line(cx),
+                Field::Find => self.find_next(),
             },
             InputOutcome::Unchanged => {}
         }
@@ -1113,6 +1140,12 @@ impl Render for CleaveApp {
         if self.shortcuts_open {
             root = root.child(self.render_shortcuts(cx));
         }
+        if self.app_menu_open {
+            root = root.child(self.render_app_menu(cx));
+        }
+        if self.about_open {
+            root = root.child(self.render_about(cx));
+        }
         if self.status_menu.is_some() {
             root = root.child(self.render_status_menu(cx));
         }
@@ -1138,11 +1171,15 @@ impl CleaveApp {
                 .cursor_pointer()
                 .child(mode.label());
             if active {
-                tab = tab.bg(theme.accent_soft).text_color(theme.accent);
+                tab = tab
+                    .bg(theme.accent_soft)
+                    .text_color(theme.accent)
+                    .border_1()
+                    .border_color(theme.accent.opacity(0.45));
             } else {
                 tab = tab
                     .text_color(theme.text_muted)
-                    .hover(move |style| style.bg(theme.surface_raised).text_color(theme.text));
+                    .hover(move |style| style.bg(theme.surface_hover).text_color(theme.text));
             }
             tabs = tabs.child(tab.on_click(cx.listener(move |this, _, window, cx| {
                 this.activate_mode(mode, cx);
@@ -1187,36 +1224,24 @@ impl CleaveApp {
                     ),
             );
         }
-        right = right
-            .child(
-                button(
-                    "header-prefs",
-                    "Prefs",
-                    ButtonKind::Ghost,
-                    theme,
-                    cx.listener(|this, _, _, cx| this.open_preferences(cx)),
-                )
-                .h(px(28.)),
+        right = right.child(
+            button(
+                "app-menu-button",
+                "☰",
+                ButtonKind::Ghost,
+                theme,
+                cx.listener(|this, _, _, cx| {
+                    if this.app_menu_open {
+                        this.close_app_menu(cx);
+                    } else {
+                        this.open_app_menu(cx);
+                    }
+                }),
             )
-            .child(
-                button(
-                    "header-shortcuts",
-                    "?",
-                    ButtonKind::Ghost,
-                    theme,
-                    cx.listener(|this, _, _, cx| this.open_shortcuts(cx)),
-                )
-                .w(px(28.))
-                .h(px(28.))
-                .px_0(),
-            )
-            .child(
-                div()
-                    .text_size(px(10.5))
-                    .font_family(FONT_CODE)
-                    .text_color(theme.text_faint)
-                    .child(format!("v{} · GPL-3.0", cleave_core::VERSION)),
-            );
+            .w(px(34.))
+            .h(px(28.))
+            .px_0(),
+        );
 
         div()
             .flex()
@@ -1358,6 +1383,19 @@ impl CleaveApp {
         let secondary = event.keystroke.modifiers.control || event.keystroke.modifiers.platform;
         let alt = event.keystroke.modifiers.alt;
 
+        if self.about_open || self.app_menu_open {
+            if key == "escape" {
+                self.about_open = false;
+                self.app_menu_open = false;
+                cx.notify();
+            }
+            return;
+        }
+        if self.find_open && key == "escape" {
+            self.find_open = false;
+            cx.notify();
+            return;
+        }
         if self.prefs_open || self.shortcuts_open {
             if key == "escape" {
                 self.prefs_open = false;
@@ -1376,6 +1414,10 @@ impl CleaveApp {
         }
         if key == "f1" {
             self.open_shortcuts(cx);
+            return;
+        }
+        if key == "f5" {
+            self.refresh_comparison(cx);
             return;
         }
         if secondary && key == "," {
@@ -1406,6 +1448,10 @@ impl CleaveApp {
         }
         if secondary && key.eq_ignore_ascii_case("q") {
             cx.quit();
+            return;
+        }
+        if secondary && key.eq_ignore_ascii_case("f") {
+            self.open_find(window, cx);
             return;
         }
         if secondary && key.eq_ignore_ascii_case("g") {

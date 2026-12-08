@@ -227,6 +227,29 @@ impl LoadedDiff {
             cleave_core::syntax::highlight_lines_for(self.language, &self.diff.right_lines);
     }
 
+    /// Write one side to a new path using its current encoding and line endings.
+    pub fn save_side_as(&self, path: &Path, left: bool) -> Result<(), String> {
+        let (text, encoding) = if left {
+            (
+                self.left_text(),
+                self.left_info
+                    .as_ref()
+                    .map(|file| file.encoding)
+                    .unwrap_or(cleave_core::text::Encoding::Utf8),
+            )
+        } else {
+            (
+                self.right_text(),
+                self.right_info
+                    .as_ref()
+                    .map(|file| file.encoding)
+                    .unwrap_or(cleave_core::text::Encoding::Utf8),
+            )
+        };
+        let bytes = cleave_core::text::encode(&text, encoding);
+        std::fs::write(path, bytes).map_err(|error| format!("{}: {error}", path.display()))
+    }
+
     /// Write the edited sides back to disk. Returns the paths that were saved.
     pub fn save(&mut self) -> Result<Vec<PathBuf>, String> {
         if !self.editable {
@@ -485,12 +508,128 @@ impl CleaveApp {
         } else if let Some(loaded) = &self.files.loaded {
             root = root
                 .child(self.render_file_controls(cx))
+                .child(self.find_bar_if_open(cx))
                 .child(self.diff_view(loaded, window, cx))
                 .child(self.horizontal_scroll(loaded, window, cx));
         } else {
             root = root.child(self.files_empty_state(window, cx));
         }
         root
+    }
+
+    fn find_bar_if_open(&self, cx: &mut Context<Self>) -> Div {
+        if self.find_open {
+            div().child(self.find_bar(cx))
+        } else {
+            div()
+        }
+    }
+
+    fn find_bar(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+        let theme = self.theme;
+        let state = &self.find_query;
+        let count = if self.find_matches.is_empty() {
+            "0/0".to_string()
+        } else {
+            format!(
+                "{}/{}",
+                self.find_index.min(self.find_matches.len() - 1) + 1,
+                self.find_matches.len()
+            )
+        };
+        div()
+            .id("find-bar")
+            .flex()
+            .items_center()
+            .gap_2()
+            .h(px(34.))
+            .px_3()
+            .border_b_1()
+            .border_color(theme.border)
+            .bg(theme.surface_raised)
+            .child(
+                div()
+                    .text_size(px(10.5))
+                    .font_weight(Theme::ui_bold())
+                    .text_color(theme.text_faint)
+                    .child("FIND"),
+            )
+            .child(
+                text_field(
+                    state,
+                    theme,
+                    "find-field",
+                    None,
+                    true,
+                    Some(SharedString::from("Search this diff")),
+                )
+                .w(px(320.))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.focus_field(Field::Find, window);
+                        cx.notify();
+                    }),
+                )
+                .on_key_down(cx.listener(|this, event, window, cx| {
+                    this.handle_field_key(Field::Find, event, window, cx);
+                })),
+            )
+            .child(
+                div()
+                    .text_size(px(10.5))
+                    .font_family(FONT_CODE)
+                    .text_color(theme.text_muted)
+                    .child(count),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        button(
+                            "find-prev",
+                            "‹",
+                            ButtonKind::Ghost,
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.find_previous();
+                                cx.notify();
+                            }),
+                        )
+                        .w(px(24.))
+                        .h(px(22.))
+                        .px_0(),
+                    )
+                    .child(
+                        button(
+                            "find-next",
+                            "›",
+                            ButtonKind::Ghost,
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.find_next();
+                                cx.notify();
+                            }),
+                        )
+                        .w(px(24.))
+                        .h(px(22.))
+                        .px_0(),
+                    ),
+            )
+            .child(
+                button(
+                    "find-close",
+                    "×",
+                    ButtonKind::Ghost,
+                    theme,
+                    cx.listener(|this, _, _, cx| this.close_find(cx)),
+                )
+                .w(px(24.))
+                .h(px(22.))
+                .px_0(),
+            )
     }
 
     fn horizontal_scroll(

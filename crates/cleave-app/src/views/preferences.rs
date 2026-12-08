@@ -20,6 +20,8 @@ impl CleaveApp {
     pub fn open_preferences(&mut self, cx: &mut Context<Self>) {
         self.prefs_open = true;
         self.shortcuts_open = false;
+        self.app_menu_open = false;
+        self.about_open = false;
         self.status_menu = None;
         cx.notify();
     }
@@ -32,6 +34,8 @@ impl CleaveApp {
     pub fn open_shortcuts(&mut self, cx: &mut Context<Self>) {
         self.shortcuts_open = true;
         self.prefs_open = false;
+        self.app_menu_open = false;
+        self.about_open = false;
         self.status_menu = None;
         cx.notify();
     }
@@ -721,6 +725,8 @@ impl CleaveApp {
                 &[
                     ("Ctrl+,", "Preferences"),
                     ("F1", "Keyboard shortcuts"),
+                    ("Ctrl+F", "Find in diff"),
+                    ("F5", "Refresh comparison"),
                     ("Ctrl+W", "Close comparison"),
                     ("Ctrl+Q", "Quit"),
                     ("Esc", "Close dialog / leave field"),

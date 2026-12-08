@@ -104,7 +104,7 @@ Ready-made inputs for every mode live in [samples](samples/README.md).
 
 ## Preferences
 
-`Ctrl+,` or the **Prefs** button opens a tabbed preferences dialog. Changes are written to `%APPDATA%\Cleave\settings.json` (or `~/.config/cleave/settings.json`) immediately.
+`Ctrl+,` or **☰ → Preferences** opens a tabbed preferences dialog. Changes are written to `%APPDATA%\Cleave\settings.json` (or `~/.config/cleave/settings.json`) immediately.
 
 - **Editor** — font size, tab width, line numbers, whitespace rendering, syntax highlighting and line wrapping.
 - **Folder Comparisons** — shallow size/timestamp comparison, ignore symbolic links, size and modification-time columns.
@@ -130,26 +130,41 @@ With wrapping off, a horizontal scroll bar appears whenever a line is wider than
 
 ![Wrapped lines](docs/screenshots/wrap.png)
 
+## Application menu
+
+The header keeps only the mode tabs and a compact **☰** menu, which holds the actions that used to need separate buttons:
+
+- **Save As…**, **Save All**, **Revert Files…**
+- **Open Externally**, **Refresh Comparison** (`F5`)
+- **Find…** (`Ctrl+F`) with a live match counter, previous/next and close
+- **View** toggles for line numbers, whitespace, wrapping and syntax highlighting
+- **Comparison** navigation for previous/next change
+- **Preferences**, **Keyboard Shortcuts**, **Help** and **About Cleave**
+
+Tabs and menu rows highlight on hover, and the active tab stays on the accent colour so the current cursor target and current mode are both visible.
+
+![Application menu](docs/screenshots/menu.png)
+
+![About Cleave](docs/screenshots/about.png)
+
 ## Keyboard reference
 
-`F1` or the **?** button opens a reference grouped by General, Tabs, Panes, File comparison, Folder comparison and GitHub.
+`F1` or **☰ → Keyboard Shortcuts** opens a reference grouped by General, Tabs, Panes, File comparison, Folder comparison and GitHub.
 
 ![Keyboard shortcuts](docs/screenshots/shortcuts.png)
 
-Keyboard:
-
 | Key | Action |
 | --- | --- |
-| `F1` / `F2` / `F3` / `F4` | Files / Folders / Git / GitHub |
-| `F7` | Next change |
-| `Shift+F7` | Previous change |
+| `F1` | Keyboard shortcut reference |
+| `F2` / `F3` / `F4` | Folders / Git / GitHub |
+| `F7` / `Shift+F7` | Next / previous change |
 | `Alt+↓` / `Alt+↑` | Next / previous change |
 | `Alt+→` / `Alt+←` | Copy the current change right / left |
 | `Ctrl+S` | Save the changed side(s) |
+| `Ctrl+F` | Find in the current diff |
+| `F5` | Refresh the current comparison |
 | `Ctrl+O` / `Ctrl+Shift+O` | Choose left / right file |
 | `Ctrl+,` | Preferences |
-| `F1` | Keyboard shortcut reference |
-| `F2` / `F3` / `F4` | Folders / Git / GitHub |
 | `Ctrl+W` | Close the current comparison |
 | `Ctrl+Q` | Quit |
 | `Ctrl+1…4` | Files / Folders / Git / GitHub |
@@ -207,6 +222,7 @@ Cleave is a focused 0.1 release. Known limits:
 - Edits are single-level (copy a block one way); there is no undo history yet.
 - Wrapping is paused for diffs larger than 4,000 rows so very large files stay responsive; the status strip says so.
 - Text filtering covers whitespace; custom regular-expression filters are not part of this release.
+- Find searches the current diff; Replace is not implemented yet.
 - Version-control ordering preferences (compare/merge pane order) are not implemented because Git and GitHub access is read-only.
 - Git and GitHub integration are read-only (no staging, committing or reviewing).
 - Windows is the primary platform; Linux builds should work but are not yet part of CI.

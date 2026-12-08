@@ -135,8 +135,11 @@ saved on every change.
 Preferences and the shortcut reference are overlays inside the root view rather
 than separate windows, which keeps the GPU surface count at one and makes them
 work with the same keyboard focus model. The utility bar above the diff uses
-small absolute popovers for Display, Encoding, Syntax and Go-to-line. Forced encoding
-reloads decode the original bytes again; Latin-1 is included for legacy files.
+small absolute popovers for Display, Encoding, Syntax and Go-to-line. A compact
+application menu in the header holds file actions, view toggles, comparison
+navigation and Help/About; Find adds a search bar that scans both sides of every
+row and scrolls to matches. Forced encoding reloads decode the original bytes
+again; Latin-1 is included for legacy files.
 
 Files opened from Git are marked as a **Git snapshot**: the path fields are
 cleared because the two sides are revision blobs, not working-tree files.
