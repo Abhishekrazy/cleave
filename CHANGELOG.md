@@ -4,6 +4,16 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.6] - 2027-01-01
+
+### Changed
+
+- Simplified the logo to a single bold geometric **C** on an amber rounded
+  square, replacing the two-page/diamond illustration. The new mark has one
+  shape and two colours so it stays readable at 16 px.
+- Added `assets/cleave.ico` (16–256 px) and embedded it in the Windows
+  executable, so the title bar and taskbar now show the Cleave icon.
+
 ## [0.3.5] - 2026-12-09
 
 ### Added
@@ -113,6 +123,7 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.3.6]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.6
 [0.3.5]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.5
 [0.3.4]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.4
 [0.3.3]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.3

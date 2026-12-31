@@ -124,6 +124,12 @@ backdrops come from the theme as well.
 
 ![Cleave logo](../assets/cleave.svg)
 
+The logo is one stroked path (a geometric capital C) on a flat amber rounded
+square. `assets/cleave.svg` is the source, `assets/cleave.png` is the rendered
+mark used in the README, and `assets/cleave.ico` is the multi-size icon that
+`crates/cleave-app/build.rs` embeds into the Windows executable through the
+`winresource` build dependency.
+
 Display preferences (font size, line numbers, whitespace, syntax, tab width)
 are read while rendering the virtualized rows; row height follows the configured
 font size so diffs stay aligned. Wrapping switches from the uniform virtual list
