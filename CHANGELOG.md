@@ -8,16 +8,20 @@ All notable changes to Cleave are recorded here. The format follows
 
 ### Changed
 
-- Replaced the single-letter icon with a **square CLEAVE wordmark**: all six
-  letters in heavy condensed octagonal slab capitals, crushed into a 3 × 2
-  brick (CLE / AVE) on the amber tile. The letterforms are hand-built polygons,
-  so the mark is font-independent.
-- Added a dark variant (`assets/cleave-dark.svg`, cream on ink) and regenerated
-  the PNG/ICO from the new wordmark.
-- Added a brand board (`docs/brand.html`, rendered to
-  `docs/screenshots/brand.png`) covering wordmark, construction grid, an app
-  application mockup, essence, colour and scale, plus the construction diagram
-  `docs/brand/construction.svg`.
+- Redesigned the mark as a **square CLEAVE wordmark**: all six letters in a
+  heavy, rounded block typeface crushed into two rows (CLE over AVE) on a slate
+  square over an orange field, in the cream/slate/orange palette. The typeface
+  was customised in the [LayByTheLake](https://laybythelake.com/editor/) font
+  editor (grid stops `.34 / .66` and `.19 .40 .60 .81`, corner radius 12,
+  Y-stretch 122 %, tracking 6, line 12) and a connected custom V contour was
+  added; glyphs are embedded as vector paths, so no font is needed at runtime.
+- Added a dark variant (`assets/cleave-dark.svg`) and `assets/cleave-font.json`
+  recording the font design and glyph paths.
+- Regenerated the 512 px PNG and multi-size ICO from the new wordmark, so the
+  Windows title bar/taskbar show it.
+- Updated the brand board (`docs/brand.html`, rendered to
+  `docs/screenshots/brand.png`) for the new construction grid, palette and
+  glyph system, plus the construction diagram `docs/brand/construction.svg`.
 
 ## [0.3.6] - 2027-01-01
 
