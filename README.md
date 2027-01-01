@@ -123,6 +123,14 @@ The light palette keeps the same amber accent and green/red diff colours but use
 
 ![Light theme](docs/screenshots/light.png)
 
+## Brand
+
+The mark is a **square wordmark**: CLEAVE set in heavy condensed slab capitals, crushed into a 3 × 2 grid (CLE over AVE) on an amber tile. The letters are hand-built vector polygons, so the mark renders identically without any fonts installed.
+
+The [brand board](docs/brand.html) documents the construction grid, palette, application mockup and scale. Vector sources, the dark variant and the Windows icon are in [assets](assets/).
+
+![Cleave brand board](docs/screenshots/brand.png)
+
 ## Diff controls
 
 A utility bar above the diff carries each side's encoding and size, the `+ / − / ~` counters, hunk navigation and the display controls. The pane headers now hold only the file names and paths, so the left and right names line up in equal-width panes.

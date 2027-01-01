@@ -4,6 +4,21 @@ All notable changes to Cleave are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.7] - 2027-01-01
+
+### Changed
+
+- Replaced the single-letter icon with a **square CLEAVE wordmark**: all six
+  letters in heavy condensed octagonal slab capitals, crushed into a 3 × 2
+  brick (CLE / AVE) on the amber tile. The letterforms are hand-built polygons,
+  so the mark is font-independent.
+- Added a dark variant (`assets/cleave-dark.svg`, cream on ink) and regenerated
+  the PNG/ICO from the new wordmark.
+- Added a brand board (`docs/brand.html`, rendered to
+  `docs/screenshots/brand.png`) covering wordmark, construction grid, an app
+  application mockup, essence, colour and scale, plus the construction diagram
+  `docs/brand/construction.svg`.
+
 ## [0.3.6] - 2027-01-01
 
 ### Changed
@@ -123,6 +138,7 @@ All notable changes to Cleave are recorded here. The format follows
   self-test binary.
 - Windows CI, release workflow and GPL-3.0-or-later licensing.
 
+[0.3.7]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.7
 [0.3.6]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.6
 [0.3.5]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.5
 [0.3.4]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.4

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="title desc">
+  <title id="title">Cleave</title>
+  <desc id="desc">CLEAVE set as a square wordmark in heavy condensed slab-serif capitals, stacked as CLE over AVE.</desc>
+  <rect width="1024" height="1024" rx="200" fill="#14181D"/>
+  <g transform="translate(72 72)">
+<polygon points="14,0 270,0 284,14 284,150 212,150 212,70 82,70 82,363 212,363 212,283 284,283 284,419 270,433 14,433 0,419 0,14" fill="#F4EFE6"/>
+</g>
+  <g transform="translate(370 72)">
+<polygon points="0,0 82,0 82,433 0,433" fill="#F4EFE6"/>
+<polygon points="0,14 14,0 146,0 160,14 160,70 0,70" fill="#F4EFE6"/>
+<polygon points="0,363 284,363 284,419 270,433 14,433 0,419" fill="#F4EFE6"/>
+<polygon points="198,258 270,258 284,272 284,433 198,433" fill="#F4EFE6"/>
+</g>
+  <g transform="translate(668 72)">
+<polygon points="0,14 14,0 270,0 284,14 284,70 0,70" fill="#F4EFE6"/>
+<polygon points="0,363 284,363 284,419 270,433 14,433 0,419" fill="#F4EFE6"/>
+<polygon points="0,0 82,0 82,433 0,433" fill="#F4EFE6"/>
+<polygon points="0,181 222,181 222,247 0,247" fill="#F4EFE6"/>
+<polygon points="222,156 270,156 284,170 284,258 270,272 222,272" fill="#F4EFE6"/>
+</g>
+  <g transform="translate(72 519)">
+<polygon points="50,0 130,0 84,433 2,433" fill="#F4EFE6"/>
+<polygon points="154,0 234,0 282,433 200,433" fill="#F4EFE6"/>
+<polygon points="103,232 167,232 176,300 93,300" fill="#F4EFE6"/>
+<polygon points="0,363 138,363 138,419 124,433 14,433 0,419" fill="#F4EFE6"/>
+<polygon points="146,363 284,363 284,419 270,433 160,433 146,419" fill="#F4EFE6"/>
+</g>
+  <g transform="translate(370 519)">
+<polygon points="34,60 114,60 162,433 122,433" fill="#F4EFE6"/>
+<polygon points="170,60 250,60 162,433 122,433" fill="#F4EFE6"/>
+<polygon points="0,14 14,0 118,0 132,14 132,72 14,72 0,58" fill="#F4EFE6"/>
+<polygon points="152,14 166,0 270,0 284,14 284,58 270,72 152,72" fill="#F4EFE6"/>
+</g>
+  <g transform="translate(668 519)">
+<polygon points="0,14 14,0 270,0 284,14 284,70 0,70" fill="#F4EFE6"/>
+<polygon points="0,363 284,363 284,419 270,433 14,433 0,419" fill="#F4EFE6"/>
+<polygon points="0,0 82,0 82,433 0,433" fill="#F4EFE6"/>
+<polygon points="0,181 222,181 222,247 0,247" fill="#F4EFE6"/>
+<polygon points="222,156 270,156 284,170 284,258 270,272 222,272" fill="#F4EFE6"/>
+</g>
+</svg>

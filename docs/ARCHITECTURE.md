@@ -124,11 +124,15 @@ backdrops come from the theme as well.
 
 ![Cleave logo](../assets/cleave.svg)
 
-The logo is one stroked path (a geometric capital C) on a flat amber rounded
-square. `assets/cleave.svg` is the source, `assets/cleave.png` is the rendered
-mark used in the README, and `assets/cleave.ico` is the multi-size icon that
+The logo is a **square CLEAVE wordmark**: six hand-built polygon letters in a
+heavy condensed slab style, laid out as CLE over AVE on a 3 × 2 grid inside an
+amber rounded square (`assets/cleave.svg`). Because the letters are polygons,
+not font text, the mark renders identically everywhere. `assets/cleave.png` is
+the 512 px rendering used in the README, `assets/cleave-dark.svg` is the cream
+on ink variant, and `assets/cleave.ico` is the multi-size icon that
 `crates/cleave-app/build.rs` embeds into the Windows executable through the
-`winresource` build dependency.
+`winresource` build dependency. The brand board lives in `docs/brand.html` with
+its construction diagram in `docs/brand/construction.svg`.
 
 Display preferences (font size, line numbers, whitespace, syntax, tab width)
 are read while rendering the virtualized rows; row height follows the configured

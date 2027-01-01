@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cleave — brand board</title>
+<style>
+  :root {
+    --amber: #F0B429;
+    --ink: #14181D;
+    --paper: #F4EFE6;
+    --canvas: #0A0C0F;
+    --panel: #101317;
+    --line: rgba(244, 239, 230, .13);
+    --muted: rgba(244, 239, 230, .55);
+    --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+    --ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 1200px; overflow: hidden; }
+  body {
+    background: var(--canvas);
+    color: var(--paper);
+    font-family: var(--ui);
+    padding: 28px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .board {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 16px;
+    height: 100%;
+  }
+  .panel {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .label {
+    position: absolute;
+    top: 18px; left: 22px;
+    font: 600 10px/1 var(--mono);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .num {
+    position: absolute;
+    bottom: 16px; right: 22px;
+    font: 500 10px/1 var(--mono);
+    letter-spacing: .14em;
+    color: var(--muted);
+  }
+
+  /* 1 — cover */
+  .cover { background: var(--paper); border-color: transparent; }
+  .cover .label, .cover .num, .cover .foot { color: #74716a; }
+  .cover .mark { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 6px; }
+  .cover .mark img { width: 270px; height: 270px; display: block; filter: drop-shadow(0 18px 30px rgba(20, 24, 29, .18)); }
+  .cover .foot { position: absolute; left: 22px; bottom: 16px; font: 500 10px/1 var(--mono); letter-spacing: .12em; }
+
+  /* 2 — construction */
+  .build { display: grid; grid-template-columns: 272px 1fr; gap: 26px; align-items: center; height: 100%; padding: 44px 26px 26px; }
+  .build .diagram img { width: 100%; height: auto; display: block; border-radius: 12px; }
+  .build .copy { padding-right: 10px; }
+  .build h3 { font: 700 27px/1.08 var(--ui); letter-spacing: -.02em; color: var(--paper); margin-bottom: 14px; }
+  .build p { font: 500 11px/1.7 var(--mono); color: var(--muted); letter-spacing: .01em; }
+  .build p b { color: var(--amber); font-weight: 600; }
+  .build .rule { width: 34px; height: 3px; background: var(--amber); border-radius: 2px; margin: 16px 0 14px; }
+
+  /* 3 — application */
+  .window {
+    position: absolute; left: 26px; right: 26px; top: 54px; bottom: 30px;
+    border-radius: 11px; overflow: hidden;
+    border: 1px solid rgba(244, 239, 230, .12);
+    background: #0B0E12;
+    box-shadow: 0 24px 40px rgba(0, 0, 0, .35);
+  }
+  .titlebar {
+    display: flex; align-items: center; gap: 7px;
+    height: 32px; padding: 0 12px;
+    background: #171C22;
+    border-bottom: 1px solid rgba(244, 239, 230, .08);
+    font: 500 11px/1 var(--ui); color: var(--muted);
+  }
+  .titlebar i { width: 9px; height: 9px; border-radius: 50%; background: #3a434e; display: block; }
+  .titlebar span { margin-left: 8px; }
+  .titlebar img { width: 15px; height: 15px; display: block; margin-left: 8px; }
+  .appbar {
+    display: flex; align-items: center; gap: 22px;
+    height: 46px; padding: 0 14px;
+    background: #141A21;
+    border-bottom: 1px solid rgba(244, 239, 230, .08);
+  }
+  .appbar .brand { display: flex; align-items: center; gap: 8px; font: 700 13px/1 var(--ui); letter-spacing: .04em; }
+  .appbar .brand img { width: 22px; height: 22px; display: block; }
+  .tabs { display: flex; gap: 4px; font: 600 11px/1 var(--ui); }
+  .tabs span { padding: 6px 11px; border-radius: 6px; color: var(--muted); }
+  .tabs .on { background: rgba(240, 180, 41, .18); color: var(--amber); border: 1px solid rgba(240, 180, 41, .45); }
+  .diff { display: grid; grid-template-columns: 1fr 40px 1fr; padding-top: 10px; font: 11px/1.9 var(--mono); }
+  .code { padding: 0 10px; }
+  .code div { padding: 1px 8px; border-radius: 2px; white-space: pre; overflow: hidden; color: #b9c4cf; }
+  .code .del { background: #28161a; }
+  .code .add { background: #10251c; }
+  .code .del b, .code .add b { font-weight: 500; }
+  .code .del b { color: #f29aa0; background: #52242b; }
+  .code .add b { color: #97e0b4; background: #1d4a34; }
+  .gut { display: flex; flex-direction: column; gap: 7px; align-items: center; padding-top: 4px; }
+  .gut span { width: 20px; height: 20px; display: grid; place-items: center; font: 600 11px/1 var(--mono); color: var(--amber); border: 1px solid rgba(240, 180, 41, .5); border-radius: 4px; background: #1a1d14; }
+  .footbar { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: #141A21; border-top: 1px solid rgba(244, 239, 230, .08); font: 10px/1 var(--mono); color: var(--muted); }
+
+  /* 4 — essence */
+  .essence { background: var(--ink); display: flex; flex-direction: column; justify-content: center; padding: 52px 40px 34px; }
+  .essence .label { color: rgba(244, 239, 230, .5); }
+  .essence h2 { font: 700 44px/1.06 var(--ui); letter-spacing: -.035em; color: var(--paper); }
+  .essence h2 em { font-style: normal; color: var(--amber); }
+  .essence small { display: block; margin-top: 22px; font: 500 12px/1.5 var(--ui); color: rgba(244, 239, 230, .5); letter-spacing: .01em; }
+
+  /* 5 — colour */
+  .colour { background: var(--paper); border-color: transparent; }
+  .colour .label, .colour .num { color: #74716a; }
+  .swatches { position: absolute; inset: 52px 24px 44px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 14px 16px; }
+  .sw { display: flex; flex-direction: column; gap: 7px; }
+  .sw .chip { flex: 1; border-radius: 8px; border: 1px solid rgba(20, 24, 29, .12); }
+  .sw .name { font: 600 11px/1 var(--ui); color: #1d2229; }
+  .sw .hex { font: 500 10px/1 var(--mono); color: #7a766d; letter-spacing: .04em; }
+
+  /* 6 — system */
+  .system { display: flex; height: 100%; padding: 52px 26px 26px; gap: 22px; align-items: stretch; }
+  .scale { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  .strip { display: flex; align-items: flex-end; gap: 16px; padding: 16px 18px; border-radius: 12px; }
+  .strip.dark { background: #0A0C0F; border: 1px solid var(--line); }
+  .strip.light { background: var(--paper); }
+  .strip img { display: block; }
+  .strip .cap { margin-left: auto; font: 500 9px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); align-self: center; }
+  .strip.light .cap { color: #74716a; }
+  .duo { width: 152px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); display: grid; place-items: center; background: #0A0C0F; }
+  .duo img { width: 118px; height: 118px; display: block; }
+</style>
+</head>
+<body>
+<div class="board">
+
+  <!-- 1 · cover -->
+  <section class="panel cover">
+    <div class="label">Cleave — wordmark</div>
+    <div class="mark"><img src="../assets/cleave.svg" alt="Cleave square wordmark"></div>
+    <div class="foot">CLEAVE · SQUARE LOCKUP</div>
+    <div class="num">01 / 06</div>
+  </section>
+
+  <!-- 2 · construction -->
+  <section class="panel">
+    <div class="label">02 — Construction</div>
+    <div class="build">
+      <div class="diagram"><img src="brand/construction.svg" alt="Letter construction grid"></div>
+      <div class="copy">
+        <h3>Six letters.<br>One block.</h3>
+        <div class="rule"></div>
+        <p>
+          3 × 2 grid · <b>284 × 433</b> cells<br>
+          <b>14</b> unit gutter · <b>72</b> unit margin<br>
+          82 stem · 70 bar · 14 chamfer<br>
+          octagonal slab capitals, two colours
+        </p>
+      </div>
+    </div>
+    <div class="num">02 / 06</div>
+  </section>
+
+  <!-- 3 · application -->
+  <section class="panel">
+    <div class="label">03 — Application</div>
+    <div class="window">
+      <div class="titlebar"><i></i><i></i><i></i><img src="../assets/cleave.svg" alt=""><span>Cleave</span></div>
+      <div class="appbar">
+        <div class="brand"><img src="../assets/cleave.svg" alt="">CLEAVE</div>
+        <div class="tabs"><span class="on">Files</span><span>Folders</span><span>Git</span><span>GitHub</span></div>
+      </div>
+      <div class="diff">
+        <div class="code">
+          <div>use std::collections::<b>HashMap</b>;</div>
+          <div>&nbsp;</div>
+          <div class="del">    items: <b>HashMap</b>&lt;String, Item&gt;,</div>
+          <div>    capacity: usize,</div>
+        </div>
+        <div class="gut"><span>&#8594;</span><span>&#8592;</span></div>
+        <div class="code">
+          <div>use std::collections::<b>BTreeMap</b>;</div>
+          <div>&nbsp;</div>
+          <div class="add">    items: <b>BTreeMap</b>&lt;String, Item&gt;,</div>
+          <div>    capacity: usize, + 5 more</div>
+        </div>
+      </div>
+      <div class="footbar"><span>A UTF-8 965 B</span><span>7 changes · Ctrl+S saves</span></div>
+    </div>
+    <div class="num">03 / 06</div>
+  </section>
+
+  <!-- 4 · essence -->
+  <section class="panel essence">
+    <div class="label">04 — Essence</div>
+    <h2>Split <em>the difference.</em><br>Keep the good parts.</h2>
+    <small>Visual diff and merge for files, folders and version-controlled projects.</small>
+    <div class="num">04 / 06</div>
+  </section>
+
+  <!-- 5 · colour -->
+  <section class="panel colour">
+    <div class="label">05 — Colour</div>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:#F0B429"></div><div class="name">Amber</div><div class="hex">#F0B429</div></div>
+      <div class="sw"><div class="chip" style="background:#14181D"></div><div class="name">Ink</div><div class="hex">#14181D</div></div>
+      <div class="sw"><div class="chip" style="background:#F4EFE6"></div><div class="name">Paper</div><div class="hex">#F4EFE6</div></div>
+      <div class="sw"><div class="chip" style="background:#1C7C45"></div><div class="name">Added</div><div class="hex">#1C7C45</div></div>
+      <div class="sw"><div class="chip" style="background:#C13A3A"></div><div class="name">Deleted</div><div class="hex">#C13A3A</div></div>
+      <div class="sw"><div class="chip" style="background:#966200"></div><div class="name">Modified</div><div class="hex">#966200</div></div>
+    </div>
+    <div class="num">05 / 06</div>
+  </section>
+
+  <!-- 6 · system -->
+  <section class="panel">
+    <div class="label">06 — System</div>
+    <div class="system">
+      <div class="scale">
+        <div class="strip dark">
+          <img src="../assets/cleave.svg" width="54" height="54" alt="Cleave on dark">
+          <img src="../assets/cleave.svg" width="40" height="40" alt="Cleave 40">
+          <img src="../assets/cleave.svg" width="28" height="28" alt="Cleave 28">
+          <img src="../assets/cleave.svg" width="20" height="20" alt="Cleave 20">
+          <img src="../assets/cleave.svg" width="16" height="16" alt="Cleave 16">
+          <span class="cap">On dark</span>
+        </div>
+        <div class="strip light">
+          <img src="../assets/cleave.svg" width="54" height="54" alt="Cleave on light">
+          <img src="../assets/cleave.svg" width="40" height="40" alt="Cleave 40">
+          <img src="../assets/cleave.svg" width="28" height="28" alt="Cleave 28">
+          <img src="../assets/cleave.svg" width="20" height="20" alt="Cleave 20">
+          <img src="../assets/cleave.svg" width="16" height="16" alt="Cleave 16">
+          <span class="cap">On paper</span>
+        </div>
+      </div>
+      <div class="duo"><img src="../assets/cleave-dark.svg" alt="Cleave dark lockup"></div>
+    </div>
+    <div class="num">06 / 06</div>
+  </section>
+
+</div>
+</body>
+</html>
