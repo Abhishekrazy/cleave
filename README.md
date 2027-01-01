@@ -125,7 +125,7 @@ The light palette keeps the same amber accent and green/red diff colours but use
 
 ## Brand
 
-The mark is a **square wordmark**: CLEAVE in a heavy, high-contrast rounded block typeface — thin left stems and thick right slabs — crushed into a 3 × 2 grid (CLE over AVE): cream letters on a slate square over an orange field. The panel and tile corners use the same rounding language as the letters. The typeface was customised with the [LayByTheLake](https://laybythelake.com/editor/) font editor (a grid-based "WizardWorks"-style custom font system), and the six glyphs are embedded as vector paths, so the mark renders identically without any fonts installed. Design parameters and glyph paths are recorded in `assets/cleave-font.json`.
+The mark is a **square wordmark**: CLEAVE in a heavy, high-contrast rounded block typeface — thin left stems and thick right slabs — crushed into a 3 × 2 grid (CLE over AVE): cream letters on a slate square over an orange field. The panel and tile corners use the same rounding language as the letters. The L uses a thicker override stem (`.34`) so it balances the heavy slabs. The typeface was customised with the [LayByTheLake](https://laybythelake.com/editor/) font editor (a grid-based "WizardWorks"-style custom font system), and the six glyphs are embedded as vector paths, so the mark renders identically without any fonts installed. Design parameters and glyph paths are recorded in `assets/cleave-font.json`.
 
 The [brand board](docs/brand.html) documents the construction grid, palette, application mockup and scale. Vector sources, the dark variant and the Windows icon are in [assets](assets/).
 
