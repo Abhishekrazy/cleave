@@ -125,7 +125,7 @@ The light palette keeps the same amber accent and green/red diff colours but use
 
 ## Brand
 
-The mark is a **square wordmark**: CLEAVE in a heavy, rounded block typeface crushed into a 3 × 2 grid (CLE over AVE) — cream letters on a slate square over an orange field. The typeface was customised with the [LayByTheLake](https://laybythelake.com/editor/) font editor (a grid-based "WizardWorks"-style custom font system), and the six glyphs are embedded as vector paths, so the mark renders identically without any fonts installed. Design parameters and glyph paths are recorded in `assets/cleave-font.json`.
+The mark is a **square wordmark**: CLEAVE in a heavy, high-contrast rounded block typeface — thin left stems and thick right slabs — crushed into a 3 × 2 grid (CLE over AVE): cream letters on a slate square over an orange field. The panel and tile corners use the same rounding language as the letters. The typeface was customised with the [LayByTheLake](https://laybythelake.com/editor/) font editor (a grid-based "WizardWorks"-style custom font system), and the six glyphs are embedded as vector paths, so the mark renders identically without any fonts installed. Design parameters and glyph paths are recorded in `assets/cleave-font.json`.
 
 The [brand board](docs/brand.html) documents the construction grid, palette, application mockup and scale. Vector sources, the dark variant and the Windows icon are in [assets](assets/).
 
@@ -270,5 +270,6 @@ The UI is built with **GPUI** from Zed Industries (Apache-2.0). See [THIRD_PARTY
 DeepSeek's contributions are recorded in the repository authors, commit co-author trailers and the [`CONTRIBUTORS.md`](CONTRIBUTORS.md) file. Cleave was built as a from-scratch project. Its interface follows the long tradition of side-by-side diff and merge tools; no code was copied from another diff application.
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 
 

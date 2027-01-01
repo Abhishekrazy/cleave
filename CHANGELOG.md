@@ -12,7 +12,7 @@ All notable changes to Cleave are recorded here. The format follows
   heavy, rounded block typeface crushed into two rows (CLE over AVE) on a slate
   square over an orange field, in the cream/slate/orange palette. The typeface
   was customised in the [LayByTheLake](https://laybythelake.com/editor/) font
-  editor (grid stops `.34 / .66` and `.19 .40 .60 .81`, corner radius 14,
+  editor (thin/thick contrast: grid stops `.16 / .62` and `.19 .40 .60 .81`, corner radius 14,
   Y-stretch 122 %, tracking 6, line 12) and a connected custom V contour was
   added; glyphs are embedded as vector paths, so no font is needed at runtime.
 - Added a dark variant (`assets/cleave-dark.svg`) and `assets/cleave-font.json`
@@ -152,4 +152,5 @@ All notable changes to Cleave are recorded here. The format follows
 [0.3.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Abhishekrazy/cleave/releases/tag/v0.1.0
+
 
